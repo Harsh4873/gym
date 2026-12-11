@@ -102,7 +102,7 @@ function ExerciseCard({ item, preview, thumb }: { item: PreviewExercise; preview
         {thumb ? <img src={thumb} alt="" loading="lazy" /> : <span className="v1-thumb-blank"><Dumbbell aria-hidden="true" /></span>}
         <div>
           <h3>{item.exercise.name}</h3>
-          <p>{targetLabel(item.exercise, item.isStretch)} · {item.restSeconds}s rest</p>
+          <p>{targetLabel(item.exercise, item.isStretch)}{item.restSeconds > 0 ? ` · ${item.restSeconds}s rest` : ''}</p>
         </div>
         <button type="button" className="v1-icon" aria-label={`More for ${item.exercise.name}`} onClick={() => setMenu((value) => !value)}>
           <MoreHorizontal aria-hidden="true" />
@@ -116,9 +116,11 @@ function ExerciseCard({ item, preview, thumb }: { item: PreviewExercise; preview
           <button type="button" disabled={item.sets.length < 2} onClick={() => { preview.removeSet(id, item.sets.length - 1); setMenu(false); }}>
             Remove last set
           </button>
-          <button type="button" onClick={() => { preview.startRest(item.restSeconds); setMenu(false); }}>
-            Start {item.restSeconds}s rest
-          </button>
+          {item.restSeconds > 0 && (
+            <button type="button" onClick={() => { preview.startRest(item.restSeconds); setMenu(false); }}>
+              Start {item.restSeconds}s rest
+            </button>
+          )}
         </div>
       )}
       {!item.skipped && (
