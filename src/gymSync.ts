@@ -15,6 +15,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { getFirebaseServices } from './firebase';
+import { PROGRAM_SCHEMA_VERSION } from './storage';
 import type { LogsByDate, Preferences, ProgramByDay, WorkoutLog } from './types';
 
 const CLOUD_SCHEMA_VERSION = 1 as const;
@@ -32,6 +33,8 @@ export interface CloudGymCore extends CloudDocumentMeta {
   preferences?: Preferences;
   programUpdatedAt?: string;
   programUpdatedAtMs?: number;
+  /** Program schema the program was written under. Missing means v18 or older. */
+  programSchemaVersion?: number;
   preferencesUpdatedAt?: string;
   preferencesUpdatedAtMs?: number;
   migratedAt?: string;
@@ -315,6 +318,7 @@ class FirestoreGymSyncRepository implements GymSyncRepository {
         batch.set(this.coreRef, {
           schemaVersion: CLOUD_SCHEMA_VERSION,
           program: state.program,
+          programSchemaVersion: PROGRAM_SCHEMA_VERSION,
           preferences: state.preferences,
           programUpdatedAt,
           programUpdatedAtMs: timestampMillis(programUpdatedAt, 'Program updatedAt'),
@@ -347,6 +351,7 @@ class FirestoreGymSyncRepository implements GymSyncRepository {
       {
         schemaVersion: CLOUD_SCHEMA_VERSION,
         program,
+        programSchemaVersion: PROGRAM_SCHEMA_VERSION,
         programUpdatedAt: updatedAt,
         programUpdatedAtMs: timestampMillis(updatedAt, 'Program updatedAt'),
         clientId,

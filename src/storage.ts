@@ -3,7 +3,10 @@ import {
   inferExerciseKind,
   isProgramDay,
   isRetiredCourtSport,
+  LOWER_BODY_TARGET,
+  LOWER_BODY_TARGET_V18,
   programDaySlug,
+  PROGRAM_SESSION_IDS,
   SESSION_IDS,
   SHIPPED_DEFAULT_EXERCISE_NAMES,
   PROGRAM,
@@ -33,7 +36,7 @@ export const EXERCISE_ORDER_STORAGE_KEY = 'harsh-gym-exercise-order-v1';
 export const PROGRAM_STORAGE_KEY = 'harsh-gym-program-v1';
 export const PREFERENCES_STORAGE_KEY = 'harsh-gym-preferences-v1';
 export const GYM_BACKUP_VERSION = 1 as const;
-const PROGRAM_SCHEMA_VERSION = 18;
+export const PROGRAM_SCHEMA_VERSION = 19;
 const PREFERENCES_SCHEMA_VERSION = 1;
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -638,7 +641,7 @@ function normalizeLoadTypes(value: unknown): Record<string, ExerciseLoadType> | 
 }
 
 function getDefaultExerciseOrder(): ExerciseOrderByDay {
-  return SESSION_IDS.reduce((order, day) => {
+  return PROGRAM_SESSION_IDS.reduce((order, day) => {
     order[day] = PROGRAM[day].map((exercise) => exercise.id);
     return order;
   }, {} as ExerciseOrderByDay);
@@ -662,7 +665,7 @@ function normalizeDayOrder(day: SessionId, value: unknown): string[] {
 export function normalizeExerciseOrder(value: unknown): ExerciseOrderByDay {
   const source = isPlainRecord(value) ? value : {};
 
-  return SESSION_IDS.reduce((order, day) => {
+  return PROGRAM_SESSION_IDS.reduce((order, day) => {
     order[day] = normalizeDayOrder(day, source[day]);
     return order;
   }, {} as ExerciseOrderByDay);
@@ -698,7 +701,7 @@ export function saveExerciseOrder(order: ExerciseOrderByDay): void {
 }
 
 function getDefaultProgram(): ProgramByDay {
-  return SESSION_IDS.reduce((program, day) => {
+  return PROGRAM_SESSION_IDS.reduce((program, day) => {
     program[day] = PROGRAM[day].map((exercise) => ({
       ...exercise,
       target: { ...exercise.target },
@@ -715,7 +718,7 @@ export function normalizeProgram(value: unknown): ProgramByDay {
   const source = isPlainRecord(value) ? value : {};
   const defaultProgram = getDefaultProgram();
 
-  return SESSION_IDS.reduce((program, day) => {
+  return PROGRAM_SESSION_IDS.reduce((program, day) => {
     const sourceExercises = source[day];
 
     if (!Array.isArray(sourceExercises)) {
@@ -773,7 +776,7 @@ function reconcileProgramWithDefaults(
 ): ProgramByDay {
   const defaultProgram = getDefaultProgram();
 
-  return SESSION_IDS.reduce((program, day) => {
+  return PROGRAM_SESSION_IDS.reduce((program, day) => {
     const storedById = new Map(storedProgram[day].map((exercise) => [exercise.id, exercise]));
     const defaultIds = new Set(defaultProgram[day].map((exercise) => exercise.id));
 
@@ -798,7 +801,8 @@ function reconcileProgramWithDefaults(
       // shipped with an explicit target reads as hand-tuned and keeps its stored
       // value — the comparison errs toward preserving what is on the device,
       // which is the safe direction.
-      const wasTunedByHand = !sameTarget(stored.target, createDefaultExerciseTarget(stored.name, stored.kind));
+      const wasTunedByHand = !sameTarget(stored.target, createDefaultExerciseTarget(stored.name, stored.kind))
+        && !(sameTarget(stored.target, LOWER_BODY_TARGET_V18) && sameTarget(defaultExercise.target, LOWER_BODY_TARGET));
       const target = wasTunedByHand ? stored.target : defaultExercise.target;
 
       const storedRest = { ...stored };
@@ -828,6 +832,20 @@ function reconcileProgramWithDefaults(
   }, {} as ProgramByDay);
 }
 
+/**
+ * Bring a program saved under an older schema up to the current default.
+ * v7 and v9 were full resets; v10–v17 preserved weekday additions; v18 replaced
+ * the weekday split with the date-anchored CBL/SARMS cycle; v19 matches the
+ * sessions to the Mon-Sat calendar and adds the Sunday walk and abs day.
+ * Logged sets are untouched.
+ */
+export function upgradeProgram(program: ProgramByDay, fromVersion: number): ProgramByDay {
+  if (fromVersion >= PROGRAM_SCHEMA_VERSION) {
+    return program;
+  }
+  return reconcileProgramWithDefaults(program, fromVersion < 18);
+}
+
 export function loadProgram(): ProgramByDay {
   try {
     const rawProgram = window.localStorage.getItem(PROGRAM_STORAGE_KEY);
@@ -840,9 +858,7 @@ export function loadProgram(): ProgramByDay {
           return storedProgram;
         }
 
-        // v7 and v9 full resets; v10–v17 preserved weekday additions. v18 replaces
-        // the weekday split with the date-anchored CBL/SARMS cycle.
-        const migratedProgram = reconcileProgramWithDefaults(storedProgram, storedVersion < 18);
+        const migratedProgram = upgradeProgram(storedProgram, storedVersion);
         saveProgram(migratedProgram);
         return migratedProgram;
       }

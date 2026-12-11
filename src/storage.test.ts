@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getWorkoutSectionOrder, listWorkoutSectionLabels, moveStretchToMorning, PROGRAM, SESSION_IDS, WEEK_DAYS } from './program';
-import { createGymBackup, DEFAULT_PREFERENCES, normalizeLog, normalizePreferences, normalizeProgram, loadProgram, parseGymBackup, PROGRAM_STORAGE_KEY, STORAGE_KEY } from './storage';
+import { getWorkoutSectionOrder, listWorkoutSectionLabels, moveStretchToMorning, PROGRAM, PROGRAM_SESSION_IDS, SESSION_IDS, WEEK_DAYS } from './program';
+import { createGymBackup, DEFAULT_PREFERENCES, normalizeLog, normalizePreferences, normalizeProgram, loadProgram, parseGymBackup, PROGRAM_STORAGE_KEY, STORAGE_KEY, upgradeProgram } from './storage';
 import type { Exercise, ProgramByDay, Weekday } from './types';
 
 const LEGACY_WEEKDAYS: Weekday[] = [...WEEK_DAYS];
@@ -53,13 +53,47 @@ describe('CBL/SARMS program migration', () => {
     } });
 
     const migrated = loadProgram();
-    expect(Object.keys(migrated)).toEqual([...SESSION_IDS]);
+    expect(Object.keys(migrated)).toEqual([...PROGRAM_SESSION_IDS]);
     expect(listWorkoutSectionLabels(migrated['CBL R3'])).toEqual(['Stretch', 'CBL R3']);
     expect(migrated['CBL R1'].map((exercise) => exercise.name)).toEqual(PROGRAM['CBL R1'].map((exercise) => exercise.name));
     expect(Object.keys(migrated)).not.toContain('Monday');
     expect(stored.get(STORAGE_KEY)).toBe(logs);
-    expect(JSON.parse(stored.get(PROGRAM_STORAGE_KEY)!).version).toBe(18);
+    expect(JSON.parse(stored.get(PROGRAM_STORAGE_KEY)!).version).toBe(19);
     expect(loadProgram()).toEqual(migrated);
+  });
+
+  it('moves a v18 program onto the calendar sessions and keeps personal edits', () => {
+    const v18 = structuredClone(PROGRAM) as Partial<ProgramByDay>;
+    delete v18['Walk + Abs'];
+    const lifts = (session: keyof ProgramByDay) => v18[session]!;
+    const incline = lifts('CBL R3').find((exercise) => exercise.id === 'cbl-r3-7')!;
+    v18['CBL R3'] = lifts('CBL R3')
+      .filter((exercise) => exercise.id !== 'cbl-r3-11' && exercise.id !== 'cbl-r3-12')
+      .map((exercise) => exercise.id === 'cbl-r3-9'
+        ? { ...exercise, target: { sets: 2, repMin: 10, repMax: 12, restSeconds: 90 } }
+        : exercise);
+    v18['CBL R3'].splice(7, 0, { ...incline, id: 'cbl-r3-8', name: 'Face Pulls', target: { sets: 3, repMin: 10, repMax: 15, restSeconds: 60 } });
+    v18['CBL R3'].push({ ...incline, id: 'cbl-r3-custom-x', name: 'Shrugs' });
+    v18['CBL R1'] = lifts('CBL R1').map((exercise) => exercise.id === 'cbl-r1-9'
+      ? { ...exercise, target: { sets: 4, repMin: 8, repMax: 10, restSeconds: 120 } }
+      : exercise);
+    v18['CBL R4'] = lifts('CBL R4').map((exercise) => exercise.id === 'cbl-r4-9'
+      ? { ...exercise, name: 'Pendulum Squat', target: { sets: 2, repMin: 10, repMax: 12, restSeconds: 90 } }
+      : exercise);
+
+    const upgraded = upgradeProgram(normalizeProgram(v18), 18);
+    const liftNames = (session: keyof ProgramByDay) => upgraded[session]
+      .filter((exercise) => exercise.workoutLabel !== 'Stretch')
+      .map((exercise) => exercise.name);
+
+    expect(liftNames('CBL R3')).toEqual(['Incline Bench', 'Cable Row', 'Bulgarian Split Squat', 'RDL', 'Leg Raises', 'Shrugs']);
+    expect(upgraded['CBL R3'].find((exercise) => exercise.id === 'cbl-r3-9')!.target.sets).toBe(3);
+    expect(upgraded['CBL R1'].find((exercise) => exercise.id === 'cbl-r1-9')!.target.sets).toBe(4);
+    expect(upgraded['CBL R4'].find((exercise) => exercise.id === 'cbl-r4-9')!.name).toBe('Pendulum Squat');
+    expect(liftNames('SARMS R4')[0]).toBe('Lateral Raises');
+    expect(liftNames('Walk + Abs')).toEqual(['Walk', 'Leg Raises']);
+    expect(upgradeProgram(upgraded, 18)).toEqual(upgraded);
+    expect(upgradeProgram(upgraded, 19)).toBe(upgraded);
   });
 
   it('moves an existing workout to morning without mutating its snapshot or changing exercises', () => {
@@ -116,7 +150,7 @@ describe('legacy stretch data', () => {
     expect(imported).not.toBeNull();
     expect(imported!.logs[date].completed).toEqual(['friday-18']);
     expect(imported!.logs[date].details['sunday-14'].exerciseName).toBe('Knee-to-Wall Ankle Stretch');
-    expect(Object.keys(imported!.program)).toEqual([...SESSION_IDS]);
+    expect(Object.keys(imported!.program)).toEqual([...PROGRAM_SESSION_IDS]);
     expect(imported!.program['CBL R3'].some((exercise) => exercise.name === 'Incline Bench')).toBe(true);
     expect(Object.keys(imported!.program)).not.toEqual(expect.arrayContaining(LEGACY_WEEKDAYS));
   });

@@ -21,6 +21,11 @@ export const SESSION_IDS: SessionId[] = [
   'SARMS R4',
 ];
 
+/** Sunday on the weekly schedule. It has a template but is not in the rotation. */
+export const REST_DAY_SESSION: SessionId = 'Walk + Abs';
+/** Every session with a template: the rotation, then the Sunday day. */
+export const PROGRAM_SESSION_IDS: SessionId[] = [...SESSION_IDS, REST_DAY_SESSION];
+
 export const CYCLE_LENGTH = SESSION_IDS.length;
 export const CYCLE_ANCHOR_DATE = '2026-11-21';
 export const CYCLE_ANCHOR_SESSION: SessionId = 'CBL R3';
@@ -33,7 +38,7 @@ export function isWeekday(value: string): value is Weekday {
 }
 
 export function isSessionId(value: string): value is SessionId {
-  return (SESSION_IDS as readonly string[]).includes(value);
+  return (PROGRAM_SESSION_IDS as readonly string[]).includes(value);
 }
 
 export function isProgramDay(value: string): value is ProgramDay {
@@ -86,11 +91,15 @@ export function isScheduleRestDay(dateKey: string): boolean {
 /**
  * Map a calendar date key to its CBL/SARMS session. Before WEEKLY_SCHEDULE_START
  * the 8-session cycle advanced every day. From then on it advances one session
- * per Monday-Saturday day and Sunday does not advance it.
+ * per Monday-Saturday day. Sunday is REST_DAY_SESSION and does not advance it.
  */
 export function getSessionForDate(dateKey: string): SessionId {
   if (dateKey < WEEKLY_SCHEDULE_START) {
     return getDailyCycleSession(dateKey);
+  }
+
+  if (isScheduleRestDay(dateKey)) {
+    return REST_DAY_SESSION;
   }
 
   const override = WEEKLY_SCHEDULE_OVERRIDES[dateKey];
@@ -168,7 +177,12 @@ interface ProgramEntry {
 }
 
 const CALF_TARGET: ExerciseTarget = { sets: 2, repMin: 15, repMax: 20, restSeconds: 60 };
-const LOWER_BODY_TARGET: ExerciseTarget = { sets: 2, repMin: 10, repMax: 12, restSeconds: 90 };
+export const LOWER_BODY_TARGET: ExerciseTarget = { sets: 3, repMin: 10, repMax: 12, restSeconds: 90 };
+/** What LOWER_BODY_TARGET shipped as before v19, so untouched copies follow the new one. */
+export const LOWER_BODY_TARGET_V18: ExerciseTarget = { sets: 2, repMin: 10, repMax: 12, restSeconds: 90 };
+/** Hinges and rows that sit between strength and hypertrophy work. */
+const MID_RANGE_TARGET: ExerciseTarget = { sets: 3, repMin: 8, repMax: 10, restSeconds: 90 };
+const WALK_TARGET: ExerciseTarget = { sets: 1, restSeconds: 0 };
 /** Isolation and abs: lighter loads, more reps, short rest. */
 const HYPERTROPHY_TARGET: ExerciseTarget = { sets: 3, repMin: 10, repMax: 15, restSeconds: 60 };
 /** Compound presses, pulls, and dips: heavier loads with full rest. */
@@ -353,6 +367,7 @@ export const DEFAULT_PROGRAM: Record<SessionId, ProgramEntry[]> = {
     ...sessionStretch(),
     ...sessionLifts('SARMS R1', [
       { slot: 7, name: 'Dumbbell Shoulder Press', target: STRENGTH_TARGET },
+      { slot: 11, name: 'Lateral Raises', target: HYPERTROPHY_TARGET },
       { slot: 8, name: 'Incline Curls', target: HYPERTROPHY_TARGET },
       { slot: 9, name: 'Overhead Extension', target: HYPERTROPHY_TARGET },
       { slot: 10, name: 'Leg Raises', target: HYPERTROPHY_TARGET },
@@ -364,6 +379,7 @@ export const DEFAULT_PROGRAM: Record<SessionId, ProgramEntry[]> = {
       { slot: 7, name: 'Flat DB Bench', target: STRENGTH_TARGET },
       { slot: 8, name: 'Low Row', target: STRENGTH_TARGET },
       { slot: 9, name: 'Hip Thrust', target: LOWER_BODY_TARGET },
+      { slot: 11, name: 'RDL', target: MID_RANGE_TARGET },
       { slot: 10, name: 'Back Extension + Incline Sit-Ups', target: HYPERTROPHY_TARGET },
     ]),
   ],
@@ -380,8 +396,9 @@ export const DEFAULT_PROGRAM: Record<SessionId, ProgramEntry[]> = {
     ...sessionStretch(),
     ...sessionLifts('CBL R3', [
       { slot: 7, name: 'Incline Bench', target: STRENGTH_TARGET },
-      { slot: 8, name: 'Face Pulls', target: HYPERTROPHY_TARGET },
+      { slot: 11, name: 'Cable Row', target: MID_RANGE_TARGET },
       { slot: 9, name: 'Bulgarian Split Squat', target: LOWER_BODY_TARGET },
+      { slot: 12, name: 'RDL', target: MID_RANGE_TARGET },
       { slot: 10, name: 'Leg Raises', target: HYPERTROPHY_TARGET },
     ]),
   ],
@@ -406,11 +423,18 @@ export const DEFAULT_PROGRAM: Record<SessionId, ProgramEntry[]> = {
   'SARMS R4': [
     ...sessionStretch(),
     ...sessionLifts('SARMS R4', [
-      { slot: 7, name: 'Front Raises', target: HYPERTROPHY_TARGET },
+      { slot: 12, name: 'Lateral Raises', target: HYPERTROPHY_TARGET },
       { slot: 8, name: 'EZ Bar Curls', target: HYPERTROPHY_TARGET },
       { slot: 9, name: 'Zottman Curls', target: HYPERTROPHY_TARGET, extra: true },
       { slot: 10, name: 'Overhead Extension', target: HYPERTROPHY_TARGET },
       { slot: 11, name: 'Leg Raises', target: HYPERTROPHY_TARGET },
+    ]),
+  ],
+  'Walk + Abs': [
+    ...sessionStretch(),
+    ...sessionLifts('Walk + Abs', [
+      { slot: 7, name: 'Walk', kind: 'stretch', target: WALK_TARGET },
+      { slot: 8, name: 'Leg Raises', target: HYPERTROPHY_TARGET },
     ]),
   ],
 };
@@ -979,7 +1003,7 @@ const SHIPPED_DEFAULT_PROGRAM_V16: Record<Weekday, Record<number, string>> = {
 };
 
 /** Slots v18 introduced for the date-anchored CBL/SARMS cycle. */
-const SHIPPED_DEFAULT_PROGRAM_V18: Record<SessionId, Record<number, string>> = {
+const SHIPPED_DEFAULT_PROGRAM_V18: Partial<Record<SessionId, Record<number, string>>> = {
   'CBL R1': {
     1: 'Cat-Cow',
     2: 'Bird Dog',
@@ -1121,15 +1145,23 @@ export const SHIPPED_DEFAULT_EXERCISE_NAMES: ReadonlyMap<string, ReadonlySet<str
   }
 
   for (const session of SESSION_IDS) {
-    for (const [slot, name] of Object.entries(SHIPPED_DEFAULT_PROGRAM_V18[session])) {
+    for (const [slot, name] of Object.entries(SHIPPED_DEFAULT_PROGRAM_V18[session] ?? {})) {
       record(buildExerciseId(session, Number(slot)), name);
+    }
+  }
+
+  // The current default counts as shipped too, so a rename made in the app is
+  // still recognised as personal at the next migration.
+  for (const session of PROGRAM_SESSION_IDS) {
+    for (const entry of DEFAULT_PROGRAM[session]) {
+      record(buildExerciseId(session, entry.slot), entry.name);
     }
   }
 
   return names;
 })();
 
-export const PROGRAM: Record<SessionId, Exercise[]> = SESSION_IDS.reduce((program, day) => {
+export const PROGRAM: Record<SessionId, Exercise[]> = PROGRAM_SESSION_IDS.reduce((program, day) => {
   program[day] = DEFAULT_PROGRAM[day].map((entry) => {
     const kind = entry.kind ?? inferExerciseKind(entry.name);
 

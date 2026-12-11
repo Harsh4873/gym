@@ -102,6 +102,7 @@ import {
   PROGRAM_NOTES,
   programDaySlug,
   sectionFieldsForAddedExercise,
+  PROGRAM_SESSION_IDS,
   SESSION_IDS,
   WEEKLY_SCHEDULE_START,
   isScheduleRestDay,
@@ -3038,7 +3039,7 @@ function buildSavedExerciseLibraryEntries(
     });
   };
 
-  SESSION_IDS.forEach((day) => {
+  PROGRAM_SESSION_IDS.forEach((day) => {
     program[day].forEach((exercise, index) => {
       addEntry(
         exercise.name,
@@ -3698,7 +3699,7 @@ export function SearchView({
                 <span>All</span>
                 <small>History too</small>
               </button>
-              {SESSION_IDS.map((day) => (
+              {PROGRAM_SESSION_IDS.map((day) => (
                 <button
                   key={day}
                   type="button"
@@ -4244,7 +4245,7 @@ function SettingsView({
             <h3>Sessions</h3>
           </div>
           <div className="program-day-tabs">
-            {SESSION_IDS.map((day) => (
+            {PROGRAM_SESSION_IDS.map((day) => (
               <button
                 key={day}
                 ref={day === selectedProgramDay ? selectedProgramDayRef : undefined}
