@@ -160,3 +160,40 @@ export function sparklinePoints(values: number[]): number[] {
   const span = max - min;
   return values.map((value) => (span === 0 ? 0.5 : (value - min) / span));
 }
+
+/**
+ * What one tap on an empty set's number should fill in: the same set from last
+ * time, else the set just above it today, else last time's final set, else the
+ * target reps at body weight. Returns null when there is nothing to copy.
+ */
+export function quickSetValues(
+  todaySets: ExerciseSet[],
+  setIndex: number,
+  previousSets: ExerciseSet[],
+  targetReps: number | undefined,
+  isStretch: boolean,
+): Partial<ExerciseSet> | null {
+  const filledPrevious = previousSets.filter(isSetFilled);
+  const sameSlot = previousSets[setIndex];
+  const earlierToday = todaySets.slice(0, setIndex).reverse().find(isSetFilled);
+  const source = (sameSlot && isSetFilled(sameSlot) ? sameSlot : undefined)
+    ?? earlierToday
+    ?? filledPrevious[filledPrevious.length - 1];
+
+  if (source) {
+    if (isStretch) {
+      const hold = (source.holdSeconds ?? '').trim() || source.reps.trim();
+      return hold ? { holdSeconds: hold, reps: '' } : null;
+    }
+    return {
+      weightMode: source.weightMode,
+      pounds: source.weightMode === 'pounds' ? source.pounds : '',
+      reps: source.reps,
+    };
+  }
+
+  if (!isStretch && targetReps && targetReps > 0) {
+    return { weightMode: 'bodyweight', pounds: '', reps: String(targetReps) };
+  }
+  return null;
+}
