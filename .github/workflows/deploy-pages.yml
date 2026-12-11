@@ -81,6 +81,11 @@ jobs:
         with:
           path: dist
 
+      # The deploy step sometimes looks for the artifact before GitHub has
+      # registered it and fails with "No artifacts named github-pages".
+      - name: Wait for the Pages artifact to register
+        run: sleep 20
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
