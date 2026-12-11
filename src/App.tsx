@@ -3178,6 +3178,8 @@ export function ExerciseGuideDialog({
           </button>
         </header>
 
+        {lead}
+
         {guide.segments && guide.segments.length > 1 ? (
           guide.segments.map((segment) => (
             <section key={segment.name} className="exercise-guide-segment">
@@ -3188,8 +3190,6 @@ export function ExerciseGuideDialog({
         ) : (
           <GuidePhotoFrames guide={guide} images={guide.images} label={guide.name} />
         )}
-
-        {lead}
 
         <div className="exercise-guide-content">
           <div className="exercise-guide-meta">
