@@ -1,4 +1,3 @@
-import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import {
@@ -24,15 +23,6 @@ export default defineConfig(({ command, mode }) => {
     build: {
       outDir: 'dist',
       emptyOutDir: true,
-      rollupOptions: {
-        input: {
-          main: resolve(__dirname, 'index.html'),
-          v1: resolve(__dirname, 'v1/index.html'),
-          v2: resolve(__dirname, 'v2/index.html'),
-          v3: resolve(__dirname, 'v3/index.html'),
-          versions: resolve(__dirname, 'versions/index.html'),
-        },
-      },
     },
   };
 });

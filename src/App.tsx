@@ -138,10 +138,24 @@ import type {
   WeightMode,
   WorkoutLog,
 } from './types';
+import { Diary, DiaryProgress } from './diary/Diary';
 
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
 
-const THEME_STORAGE_KEY = 'harsh-gym-theme-v1';
+// v2 starts everyone in dark mode once; the toggle still saves a choice.
+const THEME_STORAGE_KEY = 'harsh-gym-theme-v2';
+const LOGBOOK_STYLE_STORAGE_KEY = 'harsh-gym-logbook-style-v1';
+/** Keys the old design previews wrote. Nothing reads them any more. */
+const RETIRED_PREVIEW_KEYS = ['harsh-gym-preview-logs-v1', 'harsh-gym-preview-rest-v1'];
+type LogbookStyle = 'diary' | 'classic';
+
+function getStoredLogbookStyle(): LogbookStyle {
+  try {
+    return window.localStorage.getItem(LOGBOOK_STYLE_STORAGE_KEY) === 'classic' ? 'classic' : 'diary';
+  } catch {
+    return 'diary';
+  }
+}
 const REST_TIMER_STORAGE_KEY = 'harsh-gym-rest-timer-v1';
 const WEEKLY_PLAN_ROLLOUT_STORAGE_KEY = 'harsh-gym-program-v18-rollout';
 type GetExercisesForDate = (dateKey: string) => Exercise[];
@@ -195,7 +209,7 @@ function getStoredTheme(): ThemeMode {
       return stored;
     }
 
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    return 'dark';
   } catch {
     return 'dark';
   }
@@ -3851,6 +3865,8 @@ function SettingsView({
   sync,
   onExport,
   onImport,
+  logbookStyle,
+  setLogbookStyle,
 }: {
   program: ProgramByDay;
   setProgram: Dispatch<SetStateAction<ProgramByDay>>;
@@ -3860,6 +3876,8 @@ function SettingsView({
   sync: GymSyncController;
   onExport: () => void;
   onImport: (file: File) => Promise<void>;
+  logbookStyle: LogbookStyle;
+  setLogbookStyle: (style: LogbookStyle) => void;
 }) {
   const [selectedProgramDay, setSelectedProgramDay] = useState<SessionId>(() => getSessionForDate(getTodayDateKey()));
   const selectedProgramDayRef = useRef<HTMLButtonElement>(null);
@@ -4069,6 +4087,16 @@ function SettingsView({
             <h3>Weekly rhythm</h3>
           </div>
           <p>Set a realistic number of finished sessions for each Monday-Sunday calendar week. The training split itself is an 8-day CBL/SARMS cycle with no rest days.</p>
+          <label className="settings-field">
+            <span>Logbook style</span>
+            <select
+              value={logbookStyle}
+              onChange={(event) => setLogbookStyle(event.target.value === 'classic' ? 'classic' : 'diary')}
+            >
+              <option value="diary">Diary</option>
+              <option value="classic">Classic logbook</option>
+            </select>
+          </label>
           <label className="settings-field">
             <span>Weekly session goal</span>
             <select
@@ -4396,6 +4424,9 @@ export default function App() {
   const [logs, setLogs] = useState<LogsByDate>(() => loadLogsWithCurrentPlan(todayKey, program));
   const [preferences, setPreferences] = useState<Preferences>(() => loadPreferences());
   const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme());
+  const [logbookStyle, setLogbookStyle] = useState<LogbookStyle>(() => getStoredLogbookStyle());
+  const [guideExercise, setGuideExercise] = useState<Exercise | null>(null);
+  const exerciseLibrary = useExerciseLibrary();
   const sync = useGymSync({ logs, setLogs, program, setProgram, preferences, setPreferences });
   const previousActiveTab = useRef(activeTab);
 
@@ -4433,6 +4464,15 @@ export default function App() {
   }, [logs]);
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem(LOGBOOK_STYLE_STORAGE_KEY, logbookStyle);
+      RETIRED_PREVIEW_KEYS.forEach((key) => window.localStorage.removeItem(key));
+    } catch {
+      // Private browsing can block storage. The choice still holds for this visit.
+    }
+  }, [logbookStyle]);
+
+  useEffect(() => {
     saveProgram(program);
   }, [program]);
 
@@ -4446,7 +4486,7 @@ export default function App() {
     document.documentElement.style.colorScheme = theme;
     const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.content = theme === 'dark' ? '#101311' : '#f2f3ed';
+      metaTheme.content = theme === 'dark' ? '#0b0c0f' : '#f2f4f7';
     }
     window.localStorage.setItem(THEME_STORAGE_KEY, theme);
   }, [theme]);
@@ -4724,6 +4764,9 @@ export default function App() {
             openLogbook={openLogbook}
           />
         )}
+        {activeTab === 'milestones' && logbookStyle === 'diary' && (
+          <DiaryProgress logs={logs} todayKey={todayKey} getExercises={getExercises} preferences={preferences} />
+        )}
         {activeTab === 'milestones' && (
           <MilestonesView
             logs={logs}
@@ -4733,7 +4776,23 @@ export default function App() {
             openLogbook={openLogbook}
           />
         )}
-        {activeTab === 'logbook' && (
+        {activeTab === 'logbook' && logbookStyle === 'diary' && (
+          <Diary
+            logs={logs}
+            preferences={preferences}
+            setPreferences={setPreferences}
+            todayKey={todayKey}
+            selectedDate={selectedDate}
+            setSelectedDate={setSelectedDate}
+            getExercises={getExercises}
+            updateLog={updateLog}
+            updateExerciseOrder={updateExerciseOrder}
+            clearLog={clearLog}
+            library={exerciseLibrary}
+            onShowGuide={setGuideExercise}
+          />
+        )}
+        {activeTab === 'logbook' && logbookStyle === 'classic' && (
           <LogbookView
             logs={logs}
             preferences={preferences}
@@ -4768,9 +4827,23 @@ export default function App() {
             sync={sync}
             onExport={exportBackup}
             onImport={importBackup}
+            logbookStyle={logbookStyle}
+            setLogbookStyle={setLogbookStyle}
           />
         )}
       </main>
+
+      {guideExercise && (
+        <ExerciseGuideDialog
+          guide={resolvePersonalExerciseGuide(
+            guideExercise.name,
+            exerciseLibrary,
+            getExerciseKind(guideExercise) === 'stretch' ? 'stretch' : 'strength',
+          )}
+          saved
+          onClose={() => setGuideExercise(null)}
+        />
+      )}
 
       <nav className="bottom-tabs" aria-label="Gym tabs">
         {TABS.map((tab) => (

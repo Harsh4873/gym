@@ -11,25 +11,25 @@
   --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
-  /* Daymark / Slate family tokens. Gym leads with coral, lime means done. */
-  --canvas: #101311;
-  --canvas-raised: #151916;
-  --surface: #1a1f1b;
-  --surface-2: #202621;
-  --surface-3: #29302a;
-  --surface-hover: #2d352e;
-  --text: #f2f4ed;
-  --text-soft: #c4cac3;
-  --text-muted: #a0a8a0;
-  --line: rgba(230, 239, 227, 0.11);
-  --line-strong: rgba(230, 239, 227, 0.2);
-  --coral: #ff8e64;
-  --coral-ink: #38170c;
-  --green: #b8f35b;
-  --green-ink: #18220b;
-  --violet: #8d7cff;
-  --cyan: #58c9d6;
-  --danger: #ff7777;
+  /* Diary tokens: near-black surfaces, blue leads, green means done. */
+  --canvas: #0b0c0f;
+  --canvas-raised: #101217;
+  --surface: #15171c;
+  --surface-2: #1c1f26;
+  --surface-3: #252932;
+  --surface-hover: #2a2f39;
+  --text: #f3f4f6;
+  --text-soft: #c9cdd5;
+  --text-muted: #9aa1ad;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --coral: #4d8dff;
+  --coral-ink: #ffffff;
+  --green: #34d399;
+  --green-ink: #04210f;
+  --violet: #a78bfa;
+  --cyan: #38bdf8;
+  --danger: #f87171;
   --content: min(100% - 56px, 1280px);
 
   --color-bg: var(--canvas);
@@ -86,24 +86,24 @@
 :root[data-theme="light"],
 body[data-theme="light"] {
   color-scheme: light;
-  --canvas: #f2f3ed;
-  --canvas-raised: #eceee6;
-  --surface: #fbfcf7;
-  --surface-2: #f0f2ea;
-  --surface-3: #e1e5da;
-  --surface-hover: #e7eadf;
-  --text: #151a16;
-  --text-soft: #3f4941;
-  --text-muted: #59635a;
-  --line: rgba(23, 34, 25, 0.11);
-  --line-strong: rgba(23, 34, 25, 0.2);
-  --coral: #a83f20;
+  --canvas: #f2f4f7;
+  --canvas-raised: #eceff3;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --surface-3: #e4e7ec;
+  --surface-hover: #e9ecf1;
+  --text: #121417;
+  --text-soft: #374151;
+  --text-muted: #5b6472;
+  --line: rgba(17, 24, 39, 0.1);
+  --line-strong: rgba(17, 24, 39, 0.18);
+  --coral: #0b66e4;
   --coral-ink: #ffffff;
-  --green: #426f0b;
-  --green-ink: #f7ffe9;
-  --violet: #6755d5;
-  --cyan: #176876;
-  --danger: #c94444;
+  --green: #15803d;
+  --green-ink: #f0fdf4;
+  --violet: #6d4fd8;
+  --cyan: #0e7490;
+  --danger: #c93636;
   --shadow-md: 0 18px 44px rgba(31, 45, 33, 0.09);
   --shadow-lg: 0 24px 70px rgba(31, 45, 33, 0.11);
 }

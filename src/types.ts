@@ -83,6 +83,8 @@ export interface WorkoutLog {
   startedAt?: string;
   finishedAt?: string;
   exerciseSnapshot?: Exercise[];
+  /** Morning weigh-in in pounds, as typed. */
+  bodyWeight?: string;
 }
 
 export type LogbookViewMode = 'log' | 'checklist';
@@ -91,7 +93,11 @@ export interface Preferences {
   weeklySessionGoal: number;
   defaultRestSeconds: number;
   logbookView: LogbookViewMode;
+  /** Per-exercise override, keyed by lowercase exercise name: does it use body weight or a load? */
+  loadTypes?: Record<string, ExerciseLoadType>;
 }
+
+export type ExerciseLoadType = 'bodyweight' | 'weighted';
 
 export interface GymBackup {
   version: 1;

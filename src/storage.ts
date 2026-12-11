@@ -20,6 +20,7 @@ import type {
   LogbookViewMode,
   LogsByDate,
   Preferences,
+  ExerciseLoadType,
   ProgramByDay,
   ProgramDay,
   SessionId,
@@ -617,7 +618,23 @@ export function normalizeLog(date: string, log?: Partial<WorkoutLog>): WorkoutLo
     ...(startedAt ? { startedAt } : {}),
     ...(finishedAt ? { finishedAt } : {}),
     ...(exerciseSnapshot ? { exerciseSnapshot } : {}),
+    ...(normalizeBodyWeight(source.bodyWeight) ? { bodyWeight: normalizeBodyWeight(source.bodyWeight) } : {}),
   };
+}
+
+function normalizeBodyWeight(value: unknown): string | undefined {
+  const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : '';
+  const pounds = Number(text);
+  return text && Number.isFinite(pounds) && pounds >= 50 && pounds <= 700 ? String(Math.round(pounds * 10) / 10) : undefined;
+}
+
+function normalizeLoadTypes(value: unknown): Record<string, ExerciseLoadType> | undefined {
+  if (!isPlainRecord(value)) return undefined;
+  const entries = Object.entries(value)
+    .filter(([name, type]) => name.trim() && (type === 'bodyweight' || type === 'weighted'))
+    .slice(0, 200)
+    .map(([name, type]) => [name.toLowerCase().trim().replace(/\s+/g, ' '), type as ExerciseLoadType]);
+  return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
 function getDefaultExerciseOrder(): ExerciseOrderByDay {
@@ -861,6 +878,7 @@ export function normalizePreferences(value: unknown): Preferences {
     defaultRestSeconds:
       normalizeInteger(source.defaultRestSeconds, 0, 1800) ?? DEFAULT_PREFERENCES.defaultRestSeconds,
     logbookView: normalizeLogbookView(source.logbookView),
+    ...(normalizeLoadTypes(source.loadTypes) ? { loadTypes: normalizeLoadTypes(source.loadTypes) } : {}),
   };
 }
 
