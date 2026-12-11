@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#101311" />
+    <meta name="theme-color" content="#0b0c0f" />
     <meta name="apple-mobile-web-app-title" content="Gym" />
     <link rel="icon" type="image/svg+xml" href="/gym/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/gym/apple-touch-icon.png" />
@@ -12,11 +12,9 @@
       (function () {
         var theme = 'dark';
         try {
-          var stored = window.localStorage.getItem('harsh-gym-theme-v1');
+          var stored = window.localStorage.getItem('harsh-gym-theme-v2');
           if (stored === 'dark' || stored === 'light') {
             theme = stored;
-          } else {
-            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           }
         } catch (error) {
           theme = 'dark';
@@ -25,7 +23,7 @@
         document.documentElement.style.colorScheme = theme;
         var metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) {
-          metaTheme.setAttribute('content', theme === 'dark' ? '#101311' : '#f2f3ed');
+          metaTheme.setAttribute('content', theme === 'dark' ? '#0b0c0f' : '#f2f4f7');
         }
       })();
     </script>

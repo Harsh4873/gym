@@ -1,0 +1,486 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { addDays, parseDateKey, toDateKey } from '../dateUtils';
+import { resolvePersonalExerciseGuide } from '../exerciseLibrary';
+import type { FreeExerciseRecord } from '../exerciseLibrary';
+import { collectExerciseSessions, getSetReps, isSetFilled } from '../insights';
+import { getSessionForDate, getWorkoutSectionKey } from '../program';
+import { normalizeLog } from '../storage';
+import type {
+  Exercise,
+  ExerciseLoadType,
+  ExerciseSet,
+  LogsByDate,
+  Preferences,
+  SessionId,
+  WorkoutLog,
+} from '../types';
+import { bodyWeightOn, formatLoggedSet, getLoadType, loadTypeKey, setLoadVolume } from './bodyweight';
+
+export const DIARY_REST_KEY = 'harsh-gym-diary-rest-v1';
+
+export interface RestState {
+  endsAt: number;
+  total: number;
+}
+
+export interface DiaryItem {
+  exercise: Exercise;
+  /** Saved sets padded with blanks up to the target, so "2/4" reads right. */
+  sets: ExerciseSet[];
+  done: boolean;
+  skipped: boolean;
+  isStretch: boolean;
+  loadType: ExerciseLoadType;
+  previous: ExerciseSet[];
+  previousDate?: string;
+  sectionKey: string;
+  sectionLabel: string;
+  restSeconds: number;
+  filledCount: number;
+  thumb?: string;
+}
+
+export interface DiarySection {
+  key: string;
+  label: string;
+  items: DiaryItem[];
+}
+
+export interface DaySummary {
+  dateKey: string;
+  session: string;
+  sets: number;
+  volume: number;
+  reps: number;
+  exercises: Array<{ name: string; sets: number; best: string }>;
+}
+
+export interface UseDiaryOptions {
+  logs: LogsByDate;
+  preferences: Preferences;
+  setPreferences: (update: (current: Preferences) => Preferences) => void;
+  todayKey: string;
+  selectedDate: string;
+  setSelectedDate: (dateKey: string) => void;
+  getExercises: (dateKey: string) => Exercise[];
+  updateLog: (dateKey: string, updater: (log: WorkoutLog) => WorkoutLog) => void;
+  updateExerciseOrder: (dateKey: string, exerciseIds: string[]) => void;
+  library: FreeExerciseRecord[];
+}
+
+function newSetId(): string {
+  return `set-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function blankSet(id = newSetId()): ExerciseSet {
+  return { id, weightMode: 'bodyweight', pounds: '', reps: '' };
+}
+
+/** Bumps updatedAt so sync always sees the newest edit as newer. */
+export function touch(log: WorkoutLog): WorkoutLog {
+  const previous = Date.parse(log.updatedAt);
+  const updatedAt = new Date(Math.max(Date.now(), Number.isFinite(previous) ? previous + 1 : 0)).toISOString();
+  return { ...log, updatedAt };
+}
+
+function readRest(): RestState | null {
+  try {
+    const raw = window.localStorage.getItem(DIARY_REST_KEY);
+    const stored = raw ? (JSON.parse(raw) as RestState) : null;
+    return stored && Number(stored.endsAt) > Date.now() && Number(stored.total) > 0 ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+export function targetLabel(exercise: Exercise, isStretch: boolean): string {
+  const { sets, repMin, repMax } = exercise.target;
+  if (isStretch) return sets && sets > 1 ? `${sets} rounds` : '1 round';
+  const reps = repMin && repMax && repMin !== repMax ? `${repMin}–${repMax}` : String(repMax ?? repMin ?? '');
+  return [sets ? `${sets} sets` : '', reps ? `${reps} reps` : ''].filter(Boolean).join(' · ');
+}
+
+function sectionLabelFor(exercise: Exercise, session: string): string {
+  const label = exercise.workoutLabel ?? '';
+  if (/stretch/i.test(label)) return 'Warm-up stretch';
+  if (!label || label === session) return session;
+  return label;
+}
+
+export function formatClock(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes >= 60) {
+    return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+export function formatDay(dateKey: string, todayKey: string): string {
+  if (dateKey === todayKey) return 'Today';
+  const yesterday = toDateKey(addDays(parseDateKey(todayKey), -1));
+  if (dateKey === yesterday) return 'Yesterday';
+  const tomorrow = toDateKey(addDays(parseDateKey(todayKey), 1));
+  if (dateKey === tomorrow) return 'Tomorrow';
+  return parseDateKey(dateKey).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+/** Every logged day up to today, newest first, with body weight counted on body weight moves. */
+export function buildHistory(
+  logs: LogsByDate,
+  todayKey: string,
+  getExercises: (dateKey: string) => Exercise[],
+  preferences: Pick<Preferences, 'loadTypes'>,
+): DaySummary[] {
+  const loadTypeByName = new Map<string, ExerciseLoadType>();
+  const loadTypeFor = (exercise: Exercise) => {
+    const key = loadTypeKey(exercise.name);
+    if (!loadTypeByName.has(key)) loadTypeByName.set(key, getLoadType(exercise, preferences));
+    return loadTypeByName.get(key)!;
+  };
+  return Object.keys(logs)
+    .filter((dateKey) => dateKey <= todayKey)
+    .sort((a, b) => b.localeCompare(a))
+    .map((dateKey) => {
+      const dayLog = normalizeLog(dateKey, logs[dateKey]);
+      const dayExercises = dayLog.exerciseSnapshot ?? getExercises(dateKey);
+      const byId = new Map(dayExercises.map((exercise) => [exercise.id, exercise]));
+      const weight = bodyWeightOn(dateKey, logs)?.pounds ?? null;
+      const session = getSessionForDate(dateKey);
+      const rows: DaySummary['exercises'] = [];
+      let sets = 0;
+      let volume = 0;
+      let reps = 0;
+      if (!dayLog.daySkipped) {
+        for (const [exerciseId, detail] of Object.entries(dayLog.details)) {
+          const filled = detail.sets.filter(isSetFilled);
+          if (filled.length === 0) continue;
+          const known = byId.get(exerciseId);
+          const name = detail.exerciseName || known?.name || 'Exercise';
+          const isStretch = known?.kind === 'stretch';
+          const loadType = loadTypeFor({ ...(known ?? { id: exerciseId, day: session, kind: 'strength', target: {} }), name });
+          sets += filled.length;
+          const volumes = filled.map((set) => setLoadVolume(set, loadType, weight));
+          volume += volumes.reduce((total, value) => total + value, 0);
+          reps += filled.reduce((total, set) => total + getSetReps(set), 0);
+          const bestIndex = volumes.indexOf(Math.max(...volumes));
+          rows.push({ name, sets: filled.length, best: formatLoggedSet(filled[bestIndex] ?? filled[0], loadType, isStretch) });
+        }
+      }
+      return { dateKey, session, sets, volume, reps, exercises: rows };
+    })
+    .filter((day) => day.sets > 0);
+}
+
+export function useDiary(options: UseDiaryOptions) {
+  const {
+    logs,
+    preferences,
+    setPreferences,
+    todayKey,
+    selectedDate,
+    setSelectedDate,
+    getExercises,
+    updateLog,
+    updateExerciseOrder,
+    library,
+  } = options;
+
+  const [rest, setRest] = useState<RestState | null>(readRest);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    try {
+      if (rest) window.localStorage.setItem(DIARY_REST_KEY, JSON.stringify(rest));
+      else window.localStorage.removeItem(DIARY_REST_KEY);
+    } catch {
+      // Storage full or blocked: the timer still runs for this visit.
+    }
+  }, [rest]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (rest && rest.endsAt <= now) {
+      setRest(null);
+      navigator.vibrate?.([80, 60, 80]);
+    }
+  }, [now, rest]);
+
+  const session: SessionId = getSessionForDate(selectedDate);
+  const log: WorkoutLog = useMemo(() => normalizeLog(selectedDate, logs[selectedDate]), [logs, selectedDate]);
+  const exercises = useMemo(() => getExercises(selectedDate), [getExercises, selectedDate]);
+  const bodyWeight = useMemo(() => bodyWeightOn(selectedDate, logs), [logs, selectedDate]);
+
+  const earlierLogs = useMemo(() => {
+    const result: LogsByDate = {};
+    for (const [dateKey, value] of Object.entries(logs)) {
+      if (dateKey < selectedDate) result[dateKey] = value;
+    }
+    return result;
+  }, [logs, selectedDate]);
+
+  const items: DiaryItem[] = useMemo(() => {
+    return exercises.map((exercise) => {
+      const isStretch = exercise.kind === 'stretch';
+      const guide = resolvePersonalExerciseGuide(exercise.name, library, isStretch ? 'stretch' : 'strength');
+      const stored = log.details[exercise.id]?.sets ?? [];
+      const targetSets = Math.max(1, exercise.target.sets ?? 1);
+      const sets = [...stored];
+      while (sets.length < targetSets) sets.push(blankSet(`pad-${exercise.id}-${sets.length}`));
+      const last = collectExerciseSessions(exercise.name, earlierLogs, getExercises)[0];
+      return {
+        exercise,
+        sets,
+        done: log.completed.includes(exercise.id),
+        skipped: log.skipped.includes(exercise.id),
+        isStretch,
+        loadType: getLoadType(exercise, preferences, guide),
+        previous: last?.sets ?? [],
+        previousDate: last?.dateKey,
+        sectionKey: getWorkoutSectionKey(exercise),
+        sectionLabel: sectionLabelFor(exercise, session),
+        restSeconds: isStretch ? 0 : exercise.target.restSeconds ?? preferences.defaultRestSeconds,
+        filledCount: sets.filter(isSetFilled).length,
+        thumb: guide.images[0],
+      };
+    });
+  }, [exercises, log, earlierLogs, getExercises, session, preferences, library]);
+
+  const sections: DiarySection[] = useMemo(() => {
+    const result: DiarySection[] = [];
+    for (const item of items) {
+      const current = result[result.length - 1];
+      if (current && current.key === item.sectionKey) current.items.push(item);
+      else result.push({ key: item.sectionKey, label: item.sectionLabel, items: [item] });
+    }
+    return result;
+  }, [items]);
+
+  const writeLog = useCallback(
+    (update: (current: WorkoutLog) => WorkoutLog, dateKey = selectedDate) => {
+      updateLog(dateKey, (current) => {
+        const base = dateKey === selectedDate
+          ? { ...current, exerciseSnapshot: current.exerciseSnapshot ?? exercises }
+          : current;
+        return touch(update(base));
+      });
+    },
+    [updateLog, selectedDate, exercises],
+  );
+
+  /** Changes one exercise's sets, first filling in the blank sets the screen shows. */
+  const writeSets = useCallback(
+    (exercise: Exercise, update: (sets: ExerciseSet[]) => ExerciseSet[]) => {
+      const targetSets = Math.max(1, exercise.target.sets ?? 1);
+      writeLog((current) => {
+        const sets = [...(current.details[exercise.id]?.sets ?? [])];
+        while (sets.length < targetSets) sets.push(blankSet());
+        return {
+          ...current,
+          startedAt: current.startedAt ?? new Date().toISOString(),
+          details: {
+            ...current.details,
+            [exercise.id]: { ...current.details[exercise.id], exerciseName: exercise.name, sets: update(sets) },
+          },
+        };
+      });
+    },
+    [writeLog],
+  );
+
+  const startRest = useCallback((seconds: number) => {
+    if (seconds > 0) setRest({ endsAt: Date.now() + seconds * 1000, total: seconds });
+  }, []);
+
+  /**
+   * Logs one set. Weighted lifts store the pounds typed; body weight moves
+   * store only the extra load, and nothing at all means plain body weight.
+   */
+  const logSet = useCallback(
+    (item: DiaryItem, values: { pounds: string; reps: string }) => {
+      const pounds = values.pounds.trim();
+      const reps = values.reps.trim();
+      const next: Omit<ExerciseSet, 'id'> = item.isStretch
+        ? { weightMode: 'bodyweight', pounds: '', reps: '', holdSeconds: reps }
+        : { weightMode: pounds && Number(pounds) > 0 ? 'pounds' : 'bodyweight', pounds: Number(pounds) > 0 ? pounds : '', reps };
+      writeSets(item.exercise, (sets) => {
+        const index = sets.findIndex((set) => !isSetFilled(set));
+        if (index === -1) return [...sets, { id: newSetId(), ...next }];
+        return sets.map((set, setIndex) => (setIndex === index ? { ...set, ...next } : set));
+      });
+      const willBeFull = item.filledCount + 1 >= item.sets.length;
+      if (willBeFull && !item.done) {
+        writeLog((current) => ({
+          ...current,
+          completed: [...current.completed.filter((id) => id !== item.exercise.id), item.exercise.id],
+          skipped: current.skipped.filter((id) => id !== item.exercise.id),
+        }));
+      }
+      if (!willBeFull) startRest(item.restSeconds);
+      navigator.vibrate?.(12);
+    },
+    [writeSets, writeLog, startRest],
+  );
+
+  /** Takes a logged set back. Sets past the target are removed, planned ones go back to blank. */
+  const removeSet = useCallback(
+    (item: DiaryItem, index: number) => {
+      const targetSets = Math.max(1, item.exercise.target.sets ?? 1);
+      writeSets(item.exercise, (sets) =>
+        index >= targetSets
+          ? sets.filter((_, setIndex) => setIndex !== index)
+          : sets.map((set, setIndex) => (setIndex === index ? { ...blankSet(set.id) } : set)),
+      );
+      writeLog((current) => ({ ...current, completed: current.completed.filter((id) => id !== item.exercise.id) }));
+    },
+    [writeSets, writeLog],
+  );
+
+  const setSkipped = useCallback(
+    (exerciseId: string, skipped: boolean) => {
+      writeLog((current) => ({
+        ...current,
+        skipped: skipped
+          ? [...current.skipped.filter((id) => id !== exerciseId), exerciseId]
+          : current.skipped.filter((id) => id !== exerciseId),
+        completed: current.completed.filter((id) => id !== exerciseId),
+      }));
+    },
+    [writeLog],
+  );
+
+  const setLoadType = useCallback(
+    (exercise: Exercise, loadType: ExerciseLoadType) => {
+      setPreferences((current) => ({
+        ...current,
+        loadTypes: { ...(current.loadTypes ?? {}), [loadTypeKey(exercise.name)]: loadType },
+      }));
+    },
+    [setPreferences],
+  );
+
+  const move = useCallback(
+    (exerciseId: string, direction: -1 | 1) => {
+      const ids = exercises.map((exercise) => exercise.id);
+      const index = ids.indexOf(exerciseId);
+      const target = index + direction;
+      if (index === -1 || target < 0 || target >= ids.length) return;
+      [ids[index], ids[target]] = [ids[target], ids[index]];
+      updateExerciseOrder(selectedDate, ids);
+    },
+    [exercises, updateExerciseOrder, selectedDate],
+  );
+
+  const finish = useCallback(() => {
+    writeLog((current) => ({ ...current, startedAt: current.startedAt ?? new Date().toISOString(), finishedAt: new Date().toISOString() }));
+    setRest(null);
+  }, [writeLog]);
+
+  const reopen = useCallback(() => {
+    writeLog((current) => ({ ...current, finishedAt: undefined }));
+  }, [writeLog]);
+
+  const setRestDay = useCallback(
+    (daySkipped: boolean) => {
+      writeLog((current) => ({ ...current, daySkipped }));
+      if (daySkipped) setRest(null);
+    },
+    [writeLog],
+  );
+
+  const setNotes = useCallback(
+    (notes: string) => {
+      writeLog((current) => ({ ...current, notes }));
+    },
+    [writeLog],
+  );
+
+  /** Saves the morning weigh-in for the day on screen. A blank box removes it. */
+  const setBodyWeight = useCallback(
+    (value: string) => {
+      const pounds = Number(value);
+      const clean = Number.isFinite(pounds) && pounds >= 50 && pounds <= 700 ? String(Math.round(pounds * 10) / 10) : '';
+      writeLog((current) => {
+        const next = { ...current };
+        if (clean) next.bodyWeight = clean;
+        else delete next.bodyWeight;
+        return next;
+      });
+    },
+    [writeLog],
+  );
+
+  const shiftDate = useCallback(
+    (days: number) => setSelectedDate(toDateKey(addDays(parseDateKey(selectedDate), days))),
+    [setSelectedDate, selectedDate],
+  );
+
+  const stats = useMemo(() => {
+    let planned = 0;
+    let done = 0;
+    let volume = 0;
+    let exercisesDone = 0;
+    let active = 0;
+    for (const item of items) {
+      if (item.skipped) continue;
+      active += 1;
+      planned += item.sets.length;
+      done += item.filledCount;
+      volume += item.sets.reduce((total, set) => total + setLoadVolume(set, item.loadType, bodyWeight?.pounds ?? null), 0);
+      if (item.done || (item.filledCount > 0 && item.filledCount >= item.sets.length)) exercisesDone += 1;
+    }
+    return { planned, done, left: Math.max(0, planned - done), volume, exercisesDone, exercises: active };
+  }, [items, bodyWeight]);
+
+  const history: DaySummary[] = useMemo(
+    () => buildHistory(logs, todayKey, getExercises, preferences),
+    [logs, getExercises, todayKey, preferences],
+  );
+
+  const restRemaining = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : 0;
+  const elapsedSeconds = log.startedAt && !log.finishedAt && selectedDate === todayKey
+    ? Math.max(0, Math.floor((now - Date.parse(log.startedAt)) / 1000))
+    : 0;
+  const durationSeconds = log.startedAt && log.finishedAt
+    ? Math.max(0, Math.round((Date.parse(log.finishedAt) - Date.parse(log.startedAt)) / 1000))
+    : 0;
+
+  return {
+    todayKey,
+    selectedDate,
+    setSelectedDate,
+    shiftDate,
+    session,
+    log,
+    items,
+    sections,
+    stats,
+    history,
+    bodyWeight,
+    rest,
+    restRemaining,
+    elapsedSeconds,
+    durationSeconds,
+    logs,
+    logSet,
+    removeSet,
+    setSkipped,
+    setLoadType,
+    move,
+    finish,
+    reopen,
+    setRestDay,
+    setNotes,
+    setBodyWeight,
+    startRest,
+    stopRest: () => setRest(null),
+    addRest: (seconds: number) =>
+      setRest((current) => (current ? { endsAt: current.endsAt + seconds * 1000, total: Math.max(1, current.total + seconds) } : current)),
+  };
+}
+
+export type DiaryState = ReturnType<typeof useDiary>;

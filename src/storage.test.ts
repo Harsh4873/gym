@@ -132,3 +132,17 @@ describe('preferences', () => {
     expect(DEFAULT_PREFERENCES.logbookView).toBe('log');
   });
 });
+
+describe('body weight fields', () => {
+  it('keeps a sane weigh-in and drops junk', () => {
+    expect(normalizeLog('2026-12-11', { bodyWeight: '182.46' }).bodyWeight).toBe('182.5');
+    expect(normalizeLog('2026-12-11', { bodyWeight: '12' }).bodyWeight).toBeUndefined();
+    expect(normalizeLog('2026-12-11', { bodyWeight: 'heavy' }).bodyWeight).toBeUndefined();
+    expect('bodyWeight' in normalizeLog('2026-12-11', {})).toBe(false);
+  });
+
+  it('keeps per-exercise load choices keyed by name', () => {
+    expect(normalizePreferences({ loadTypes: { '  Dips ': 'weighted', curls: 'bogus' } }).loadTypes).toEqual({ dips: 'weighted' });
+    expect('loadTypes' in normalizePreferences({})).toBe(false);
+  });
+});
