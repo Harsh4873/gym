@@ -53,7 +53,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { ComponentType, CSSProperties, Dispatch, ReactNode, SetStateAction, SVGProps } from 'react';
+import type { ComponentType, CSSProperties, Dispatch, KeyboardEvent as ReactKeyboardEvent, ReactNode, SetStateAction, SVGProps } from 'react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   addDays,
@@ -120,7 +120,7 @@ import {
 } from './storage';
 import { useGymSync, type GymSyncController, type GymSyncStatus } from './useGymSync';
 import { ActionSheet, BlockBoard, ExerciseSheetLead, MiniRing, ProgressRing, Sparkline, useSheetHistory } from './board';
-import { buildPersonalRecords, collectExerciseSessions, heatmapWeeks } from './insights';
+import { buildPersonalRecords, collectExerciseSessions, heatmapWeeks, quickSetValues } from './insights';
 import { DEFAULT_LAYOUT, LOGBOOK_BLOCKS, loadLayout, saveLayout, type BlockId, type BoardLayout } from './layout';
 import { useSortable } from './useSortable';
 import type {
@@ -413,6 +413,23 @@ export function canFinishSession(log: WorkoutLog, exercises: Exercise[]): boolea
 function finishedExerciseIds(exercises: Exercise[], log: WorkoutLog): string[] {
   const ids = new Set(exercises.map((exercise) => exercise.id));
   return uniqueList([...log.completed, ...log.skipped].filter((id) => ids.has(id)));
+}
+
+/** Enter in a set field jumps to the next field so a set can be logged without reaching for the screen. */
+function focusNextSetField(event: ReactKeyboardEvent<HTMLInputElement>) {
+  if (event.key !== 'Enter') {
+    return;
+  }
+  event.preventDefault();
+  const fields = Array.from(
+    event.currentTarget.closest('.set-stack')?.querySelectorAll<HTMLInputElement>('input') ?? [],
+  );
+  const next = fields[fields.indexOf(event.currentTarget) + 1];
+  if (next) {
+    next.focus();
+  } else {
+    event.currentTarget.blur();
+  }
 }
 
 /** Leave a running countdown alone when the exercise that was just checked has no rest. */
@@ -1478,6 +1495,32 @@ export function WorkoutPanel({
     });
   };
 
+  /** One tap on an empty set's number fills it and starts the rest timer. */
+  const quickLogSet = (exercise: Exercise, setIndex: number, isStretch: boolean) => {
+    const detail = log.details[exercise.id] ?? createEmptyExerciseDetail();
+    const set = detail.sets[setIndex];
+    if (!set || isSetFilled(set)) {
+      return;
+    }
+    const values = quickSetValues(
+      detail.sets,
+      setIndex,
+      previousByExerciseId.get(exercise.id)?.detail.sets ?? [],
+      exercise.target.repMax ?? exercise.target.repMin,
+      isStretch,
+    );
+    if (!values) {
+      return;
+    }
+    updateExerciseSet(exercise.id, set.id, values);
+    if (!checklistMode) {
+      const nextRestSeconds = exercise.target.restSeconds ?? preferences.defaultRestSeconds;
+      setRestTotal(nextRestSeconds);
+      setRestTimer((current) => restTimerAfterComplete(current, nextRestSeconds, Date.now()));
+    }
+    navigator.vibrate?.(12);
+  };
+
   const toggleSkip = (exerciseId: string) => {
     onUpdate((current) => {
       const skipped = current.skipped.includes(exerciseId)
@@ -2206,7 +2249,21 @@ export function WorkoutPanel({
                                       key={set.id}
                                       className={`set-row ${isStretch ? 'stretch-row' : ''} ${isSetFilled(set) ? 'filled' : ''}`}
                                     >
-                                      <span className="set-index">{setIndex + 1}</span>
+                                      {isSetFilled(set) ? (
+                                        <span className="set-index done" aria-label={`${isStretch ? 'Round' : 'Set'} ${setIndex + 1} logged`}>
+                                          <Check aria-hidden="true" />
+                                        </span>
+                                      ) : (
+                                        <button
+                                          className="set-index"
+                                          type="button"
+                                          data-tip="Tap to log"
+                                          aria-label={`Log ${isStretch ? 'round' : 'set'} ${setIndex + 1} of ${exercise.name} like last time`}
+                                          onClick={() => quickLogSet(exercise, setIndex, isStretch)}
+                                        >
+                                          {setIndex + 1}
+                                        </button>
+                                      )}
                                       {!isStretch && (
                                         <label className="set-field">
                                           <span>lb</span>
@@ -2216,6 +2273,8 @@ export function WorkoutPanel({
                                             step="0.5"
                                             inputMode="decimal"
                                             placeholder="BW"
+                                            enterKeyHint="next"
+                                            onKeyDown={focusNextSetField}
                                             aria-label={`Set ${setIndex + 1} pounds, blank for body weight`}
                                             value={set.weightMode === 'pounds' ? set.pounds : ''}
                                             onChange={(event) => {
@@ -2236,6 +2295,8 @@ export function WorkoutPanel({
                                           max="1000"
                                           step="1"
                                           inputMode="numeric"
+                                          enterKeyHint="next"
+                                          onKeyDown={focusNextSetField}
                                           placeholder={isStretch ? 'Hold' : (exercise.target.repMax ? String(exercise.target.repMax) : '')}
                                           aria-label={`${isStretch ? 'Round' : 'Set'} ${setIndex + 1} ${isStretch ? 'hold seconds' : 'reps'}`}
                                           value={isStretch ? (set.holdSeconds ?? set.reps) : set.reps}

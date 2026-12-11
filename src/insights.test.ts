@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildPersonalRecords, collectExerciseSessions, heatmapWeeks, sparklinePoints } from './insights';
+import { buildPersonalRecords, collectExerciseSessions, heatmapWeeks, quickSetValues, sparklinePoints } from './insights';
 import { createEmptyLog } from './storage';
-import type { Exercise, LogsByDate, WorkoutLog } from './types';
+import type { Exercise, ExerciseSet, LogsByDate, WorkoutLog } from './types';
 
 const bench: Exercise = { id: 'bench', day: 'CBL R1', name: 'Flat Bench', kind: 'strength', target: { sets: 3 } };
 
@@ -56,5 +56,27 @@ describe('visual helpers', () => {
     expect(sparklinePoints([100, 150, 200])).toEqual([0, 0.5, 1]);
     expect(sparklinePoints([5, 5])).toEqual([0.5, 0.5]);
     expect(sparklinePoints([])).toEqual([]);
+  });
+});
+
+describe('quickSetValues', () => {
+  const lifted = (pounds: string, reps: string): ExerciseSet => ({ id: pounds + reps, weightMode: 'pounds', pounds, reps });
+  const empty: ExerciseSet = { id: 'e', weightMode: 'bodyweight', pounds: '', reps: '' };
+
+  it('copies the same set from last time first', () => {
+    expect(quickSetValues([lifted('100', '8'), empty], 1, [lifted('95', '10'), lifted('105', '6')], 10, false))
+      .toEqual({ weightMode: 'pounds', pounds: '105', reps: '6' });
+  });
+
+  it('falls back to the set above, then last final set, then target reps', () => {
+    expect(quickSetValues([lifted('100', '8'), empty, empty], 2, [lifted('95', '10')], 10, false))
+      .toEqual({ weightMode: 'pounds', pounds: '100', reps: '8' });
+    expect(quickSetValues([empty], 0, [], 12, false)).toEqual({ weightMode: 'bodyweight', pounds: '', reps: '12' });
+    expect(quickSetValues([empty], 0, [], undefined, false)).toBeNull();
+  });
+
+  it('copies holds for stretches', () => {
+    const hold: ExerciseSet = { id: 'h', weightMode: 'bodyweight', pounds: '', reps: '', holdSeconds: '30' };
+    expect(quickSetValues([empty], 0, [hold], undefined, true)).toEqual({ holdSeconds: '30', reps: '' });
   });
 });
