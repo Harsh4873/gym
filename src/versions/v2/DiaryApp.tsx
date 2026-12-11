@@ -242,7 +242,7 @@ function LogSheet({ item, preview, thumb, onClose }: { item: PreviewExercise; pr
           {thumb ? <img src={thumb} alt="" /> : <span className="v2-thumb big"><Dumbbell aria-hidden="true" /></span>}
           <div>
             <h2>{item.exercise.name}</h2>
-            <p>{targetLabel(item.exercise, item.isStretch)} · {item.restSeconds}s rest</p>
+            <p>{targetLabel(item.exercise, item.isStretch)}{item.restSeconds > 0 ? ` · ${item.restSeconds}s rest` : ''}</p>
           </div>
           <button type="button" className="v2-close" aria-label="Close" onClick={onClose}><X aria-hidden="true" /></button>
         </header>

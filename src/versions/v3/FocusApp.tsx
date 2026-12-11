@@ -140,7 +140,7 @@ function BigStepper({ label, unit, value, placeholder, step, onChange }: { label
   };
   return (
     <div className="v3-stepper">
-      <span className="v3-stepper-label">{label}</span>
+      <span className="v3-stepper-label">{label} · {unit}</span>
       <label>
         <input
           type="number"
@@ -150,7 +150,6 @@ function BigStepper({ label, unit, value, placeholder, step, onChange }: { label
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
-        <small>{value || placeholder !== 'BW' ? unit : ''}</small>
       </label>
       <div className="v3-stepper-buttons">
         <button type="button" aria-label={`Less ${label.toLowerCase()}`} onClick={() => bump(-1)}><Minus aria-hidden="true" /></button>
@@ -249,7 +248,7 @@ function ExerciseFocus({
         </div>
       ) : setsDone ? (
         <div className="v3-actions">
-          <p className="v3-note">All {item.sets.length} sets logged. Nice.</p>
+          <p className="v3-note">{item.sets.length === 1 ? 'Logged.' : `All ${item.sets.length} sets logged.`} Nice.</p>
           <button type="button" className="v3-primary" onClick={onNext}>Next exercise</button>
           <button type="button" className="v3-secondary" onClick={() => preview.addSet(id)}>One more set</button>
         </div>
@@ -275,7 +274,7 @@ function ExerciseFocus({
               disabled={!canLog}
               onClick={() => {
                 preview.logValues(id, item.isStretch ? { holdSeconds: draft.reps, reps: '' } : { pounds: draft.pounds, reps: draft.reps });
-                onLogged();
+                if (item.restSeconds > 0) onLogged();
               }}
             >
               Log set {nextIndex + 1}
