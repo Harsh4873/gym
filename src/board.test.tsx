@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { WorkoutPanel, buildCycleDays, parseAppHash } from './App';
-import { SESSION_IDS, getSessionForDate } from './program';
+import { WorkoutPanel, buildCycleDays, parseAppHash, resolveDayExercises } from './App';
+import { PROGRAM, SESSION_IDS, getSessionForDate } from './program';
 import { createEmptyLog, DEFAULT_PREFERENCES } from './storage';
 import type { Exercise } from './types';
 import type { BoardLayout } from './layout';
@@ -96,5 +96,33 @@ describe('routes', () => {
     expect(parseAppHash('#week').tab).toBe('calendar');
     expect(parseAppHash('#settings').tab).toBe('settings');
     expect(parseAppHash('#nope').tab).toBe('logbook');
+  });
+});
+
+describe('saved day plans after the switch to the weekly calendar', () => {
+  const stale = PROGRAM['CBL R1'];
+  const today = PROGRAM['SARMS R3'];
+
+  it('shows the calendar session over a snapshot saved under another session', () => {
+    const log = { ...createEmptyLog('2026-12-11'), exerciseSnapshot: stale };
+    expect(resolveDayExercises('2026-12-11', log, today)).toEqual(today);
+  });
+
+  it('keeps old exercises that already have logged work', () => {
+    const bench = stale.find((exercise) => exercise.name === 'Flat Bench')!;
+    const log = {
+      ...createEmptyLog('2026-12-11'),
+      exerciseSnapshot: stale,
+      details: { [bench.id]: { sets: [{ id: 's1', weightMode: 'pounds' as const, pounds: '135', reps: '8' }] } },
+    };
+    expect(resolveDayExercises('2026-12-11', log, today)).toEqual([...today, bench]);
+  });
+
+  it('leaves history and matching snapshots alone', () => {
+    const old = { ...createEmptyLog('2026-12-10'), exerciseSnapshot: stale };
+    expect(resolveDayExercises('2026-12-10', old, today)).toBe(stale);
+    const custom = [...today.slice(1)];
+    const matching = { ...createEmptyLog('2026-12-11'), exerciseSnapshot: custom };
+    expect(resolveDayExercises('2026-12-11', matching, today)).toBe(custom);
   });
 });

@@ -404,6 +404,39 @@ function getProgramExercisesForDate(dateKey: string, program: ProgramByDay): Exe
   return program[getSessionForDate(dateKey)];
 }
 
+/**
+ * The exercises a day shows. A day's saved snapshot normally wins, so history
+ * keeps the plan it was logged under. From the switch to the weekly calendar,
+ * a snapshot saved under a different session (the old daily cycle put another
+ * session on that date) is out of date: the day shows its calendar session,
+ * plus any old-snapshot exercise that already has logged work so nothing
+ * logged disappears. Stored logs are not changed.
+ */
+export function resolveDayExercises(
+  dateKey: string,
+  log: WorkoutLog | undefined,
+  programExercises: Exercise[],
+): Exercise[] {
+  const snapshot = log?.exerciseSnapshot;
+  if (snapshot === undefined) {
+    return programExercises;
+  }
+  if (dateKey < WEEKLY_SCHEDULE_START || snapshot.length === 0) {
+    return snapshot;
+  }
+  const session = getSessionForDate(dateKey);
+  if (snapshot.some((exercise) => exercise.day === session)) {
+    return snapshot;
+  }
+  const programIds = new Set(programExercises.map((exercise) => exercise.id));
+  const loggedElsewhere = snapshot.filter((exercise) => {
+    if (programIds.has(exercise.id)) return false;
+    return log!.completed.includes(exercise.id)
+      || Boolean(log!.details[exercise.id]?.sets.some((set) => isSetFilled(set)));
+  });
+  return [...programExercises, ...loggedElsewhere];
+}
+
 function createWorkoutId(day: SessionId): string {
   return `${programDaySlug(day)}-custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -4687,8 +4720,7 @@ export default function App() {
   };
 
   const getExercises: GetExercisesForDate = (dateKey) => {
-    const snapshot = logs[dateKey]?.exerciseSnapshot;
-    const exercises = snapshot !== undefined ? snapshot : getProgramExercisesForDate(dateKey, program);
+    const exercises = resolveDayExercises(dateKey, logs[dateKey], getProgramExercisesForDate(dateKey, program));
     return dateKey >= todayKey ? moveStretchToMorning(exercises) : exercises;
   };
 

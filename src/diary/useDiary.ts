@@ -3,7 +3,7 @@ import { addDays, parseDateKey, toDateKey } from '../dateUtils';
 import { resolvePersonalExerciseGuide } from '../exerciseLibrary';
 import type { FreeExerciseRecord } from '../exerciseLibrary';
 import { collectExerciseSessions, getSetReps, isSetFilled } from '../insights';
-import { getSessionForDate, getWorkoutSectionKey } from '../program';
+import { getSessionForDate, getWorkoutSectionKey, WEEKLY_SCHEDULE_START } from '../program';
 import { normalizeLog } from '../storage';
 import type {
   Exercise,
@@ -263,8 +263,14 @@ export function useDiary(options: UseDiaryOptions) {
   const writeLog = useCallback(
     (update: (current: WorkoutLog) => WorkoutLog, dateKey = selectedDate) => {
       updateLog(dateKey, (current) => {
+        // A snapshot from before the weekly calendar that names another session
+        // is replaced by what the day shows now, so the fix reaches the account.
+        const staleSnapshot = current.exerciseSnapshot !== undefined
+          && dateKey >= WEEKLY_SCHEDULE_START
+          && current.exerciseSnapshot.length > 0
+          && !current.exerciseSnapshot.some((exercise) => exercise.day === getSessionForDate(dateKey));
         const base = dateKey === selectedDate
-          ? { ...current, exerciseSnapshot: current.exerciseSnapshot ?? exercises }
+          ? { ...current, exerciseSnapshot: staleSnapshot ? exercises : current.exerciseSnapshot ?? exercises }
           : current;
         return touch(update(base));
       });
