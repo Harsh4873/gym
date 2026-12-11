@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, ExerciseSet, LogsByDate, WorkoutLog } from '../types';
-import { bodyWeightHistory, bodyWeightOn, draftNextSet, formatLoggedSet, getLoadType, setLoadVolume } from './bodyweight';
+import { bodyWeightHistory, bodyWeightOn, draftNextSet, formatLoggedSet, getLoadType, logLoadVolume, makeSetScorer, setLoadVolume } from './bodyweight';
+import { buildPersonalRecords } from '../insights';
 
 const exercise = (name: string, kind: Exercise['kind'] = 'strength'): Exercise => ({ id: name, day: 'CBL R1', name, kind, target: {} });
 const set = (pounds: string, reps: string): ExerciseSet => ({ id: `${pounds}-${reps}`, weightMode: pounds ? 'pounds' : 'bodyweight', pounds, reps });
@@ -81,5 +82,39 @@ describe('draftNextSet', () => {
       .toEqual({ pounds: '25', reps: '8' });
     expect(draftNextSet({ sets: [set('', '')], previous: [], loadType: 'bodyweight', isStretch: true }))
       .toEqual({ pounds: '', reps: '30' });
+  });
+});
+
+describe('progress with body weight', () => {
+  const plain = (reps: string, pounds = '') => ({
+    id: `s${reps}${pounds}`,
+    weightMode: pounds ? ('pounds' as const) : ('bodyweight' as const),
+    pounds,
+    reps,
+  });
+  const logs = {
+    '2026-12-10': {
+      date: '2026-12-10',
+      completed: [],
+      skipped: [],
+      details: {
+        dips: { exerciseName: 'Dips', sets: [plain('10'), plain('12', '25')] },
+        bench: { exerciseName: 'Flat Bench', sets: [plain('10', '135')] },
+      },
+      notes: '',
+      prNote: '',
+      bodyWeight: '180',
+    },
+  } as unknown as Parameters<typeof logLoadVolume>[1];
+
+  it('counts body weight on body weight moves only', () => {
+    expect(logLoadVolume('2026-12-10', logs, {})).toBe(180 * 10 + 205 * 12 + 135 * 10);
+  });
+
+  it('ranks body weight sets by the weight moved and labels them', () => {
+    const records = buildPersonalRecords(logs, undefined, makeSetScorer(logs, {}));
+    const dips = records.find((record) => record.name === 'Dips');
+    expect(dips?.label).toBe('BW +25 × 12');
+    expect(records.find((record) => record.name === 'Flat Bench')?.label).toBe('135 × 10');
   });
 });

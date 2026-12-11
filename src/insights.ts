@@ -106,10 +106,19 @@ export interface PersonalRecord {
   dateKey: string;
   topSet: TopSet;
   sessions: number;
+  /** How the best set reads, such as "BW +25 × 8", when a scorer was given. */
+  label?: string;
 }
 
+/** Optional scoring for best sets, so body weight moves can rank by the weight actually moved. */
+export type SetScorer = (
+  set: ExerciseSet,
+  exercise: { name: string; kind?: Exercise['kind'] },
+  dateKey: string,
+) => { score: number; label: string } | null;
+
 /** Best single set (pounds x reps) per exercise across all logs, newest record first. */
-export function buildPersonalRecords(logs: LogsByDate, getExercises?: GetExercises): PersonalRecord[] {
+export function buildPersonalRecords(logs: LogsByDate, getExercises?: GetExercises, scoreSet?: SetScorer): PersonalRecord[] {
   const records = new Map<string, PersonalRecord>();
   const sessionCounts = new Map<string, Set<string>>();
 
@@ -118,6 +127,7 @@ export function buildPersonalRecords(logs: LogsByDate, getExercises?: GetExercis
     if (log.daySkipped) continue;
     const exercises = log.exerciseSnapshot ?? getExercises?.(dateKey) ?? [];
     const nameById = new Map(exercises.map((exercise) => [exercise.id, exercise.name]));
+    const kindById = new Map(exercises.map((exercise) => [exercise.id, exercise.kind]));
     for (const [exerciseId, detail] of Object.entries(log.details)) {
       const name = (detail.exerciseName ?? nameById.get(exerciseId) ?? '').trim();
       const key = normalizeName(name);
@@ -127,6 +137,25 @@ export function buildPersonalRecords(logs: LogsByDate, getExercises?: GetExercis
       const days = sessionCounts.get(key) ?? new Set<string>();
       days.add(dateKey);
       sessionCounts.set(key, days);
+      if (scoreSet) {
+        let best: { set: ExerciseSet; score: number; label: string } | null = null;
+        for (const set of filled) {
+          const scored = scoreSet(set, { name, kind: kindById.get(exerciseId) }, dateKey);
+          if (scored && (!best || scored.score > best.score)) best = { set, ...scored };
+        }
+        if (!best) continue;
+        const current = records.get(key);
+        if (!current || best.score > current.topSet.volume) {
+          records.set(key, {
+            name,
+            dateKey,
+            topSet: { pounds: Number(best.set.pounds) || 0, reps: Number(best.set.reps) || 0, volume: best.score },
+            sessions: 0,
+            label: best.label,
+          });
+        }
+        continue;
+      }
       const top = topSetOf(filled);
       if (!top) continue;
       const current = records.get(key);

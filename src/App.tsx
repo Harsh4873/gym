@@ -139,6 +139,7 @@ import type {
   WorkoutLog,
 } from './types';
 import { Diary, DiaryProgress } from './diary/Diary';
+import { logLoadVolume, makeSetScorer } from './diary/bodyweight';
 
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -946,7 +947,12 @@ function isFinishedSession(log: WorkoutLog, exercises: Exercise[]): boolean {
   );
 }
 
-function buildTrainingStats(logs: LogsByDate, todayKey: string, getExercises: GetExercisesForDate) {
+function buildTrainingStats(
+  logs: LogsByDate,
+  todayKey: string,
+  getExercises: GetExercisesForDate,
+  volumeOn?: (dateKey: string) => number,
+) {
   const recentDates = buildRecentDates(todayKey, 28).reverse();
   const weekDates = buildRecentDates(todayKey, 7).reverse();
   let completedSessions = 0;
@@ -959,7 +965,7 @@ function buildTrainingStats(logs: LogsByDate, todayKey: string, getExercises: Ge
     const exercises = getExercises(dateKey);
     const progress = getProgressMeta(exercises, log);
     const credit = trainingCreditForLog(log);
-    const volume = credit.volume;
+    const volume = volumeOn ? volumeOn(dateKey) : credit.volume;
     const reps = credit.reps;
 
     if (isFinishedSession(log, exercises)) {
@@ -988,7 +994,7 @@ function buildTrainingStats(logs: LogsByDate, todayKey: string, getExercises: Ge
       completedSessions += 1;
     }
     totalReps += credit.reps;
-    totalVolume += credit.volume;
+    totalVolume += volumeOn ? volumeOn(dateKey) : credit.volume;
     if (!log.daySkipped && exercises.some((exercise) => log.completed.includes(exercise.id) && getExerciseKind(exercise) === 'stretch')) {
       stretchDays += 1;
     }
@@ -2650,14 +2656,15 @@ function MilestonesView({
   getExercises: GetExercisesForDate;
   openLogbook: (dateKey: string) => void;
 }) {
-  const stats = buildTrainingStats(logs, todayKey, getExercises);
+  const volumeOn = (dateKey: string) => logLoadVolume(dateKey, logs, preferences, getExercises);
+  const stats = buildTrainingStats(logs, todayKey, getExercises, volumeOn);
   const maxVolume = Math.max(1, ...stats.weeklyTrend.map((entry) => entry.volume));
   const weeks = heatmapWeeks(todayKey, 16);
   const dayVolume = new Map<string, number>();
   const dayDone = new Set<string>();
   Object.values(logs).forEach((entry) => {
     if (entry.daySkipped) return;
-    const volume = getLogVolume(entry);
+    const volume = volumeOn(entry.date);
     if (volume > 0) dayVolume.set(entry.date, volume);
     if (hasTrainingActivity(entry)) dayDone.add(entry.date);
   });
@@ -2667,7 +2674,7 @@ function MilestonesView({
     if (volume > 0) return Math.min(4, 1 + Math.floor((volume / maxDayVolume) * 3.99));
     return dayDone.has(dateKey) ? 1 : 0;
   };
-  const records = buildPersonalRecords(logs, getExercises).slice(0, 8);
+  const records = buildPersonalRecords(logs, getExercises, makeSetScorer(logs, preferences)).slice(0, 8);
   const weekPercent = Math.round((stats.weekSessions / Math.max(1, preferences.weeklySessionGoal)) * 100);
 
   return (
@@ -2761,7 +2768,7 @@ function MilestonesView({
                   <strong>{record.name}</strong>
                   <small>{formatShortDate(record.dateKey)} · {record.sessions} {record.sessions === 1 ? 'day' : 'days'} logged</small>
                 </span>
-                <b>{record.topSet.pounds}×{record.topSet.reps}</b>
+                <b>{record.label ?? `${record.topSet.pounds}×${record.topSet.reps}`}</b>
               </button>
             ))}
           </div>

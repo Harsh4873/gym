@@ -52,7 +52,7 @@ export function loadTypeKey(name: string): string {
  * as weighted, so a lift never shows a made-up "BW".
  */
 export function getLoadType(
-  exercise: Pick<Exercise, 'name' | 'kind'>,
+  exercise: { name: string; kind?: Exercise['kind'] },
   preferences: Pick<Preferences, 'loadTypes'>,
   guide?: Pick<ExerciseGuide, 'recordId' | 'equipment' | 'source'>,
 ): ExerciseLoadType {
@@ -154,4 +154,54 @@ export function draftNextSet(options: {
   // On a body weight move the box holds extra load only, so a blank box means plain body weight.
   void loadType;
   return { pounds: sourcePounds, reps };
+}
+
+/** Name and kind of each exercise on a log, from its saved snapshot or the plan for that day. */
+function exerciseFacts(
+  log: { exerciseSnapshot?: Exercise[] },
+  dateKey: string,
+  getExercises?: (dateKey: string) => Exercise[],
+): Map<string, { name: string; kind?: Exercise['kind'] }> {
+  const exercises = log.exerciseSnapshot ?? getExercises?.(dateKey) ?? [];
+  return new Map(exercises.map((exercise) => [exercise.id, exercise]));
+}
+
+/** Pounds moved on one day, counting body weight for body weight moves. Skipped days count 0. */
+export function logLoadVolume(
+  dateKey: string,
+  logs: LogsByDate,
+  preferences: Pick<Preferences, 'loadTypes'>,
+  getExercises?: (dateKey: string) => Exercise[],
+): number {
+  const log = logs[dateKey];
+  if (!log || log.daySkipped) return 0;
+  const facts = exerciseFacts(log, dateKey, getExercises);
+  const bodyWeight = bodyWeightOn(dateKey, logs)?.pounds ?? null;
+  let total = 0;
+  for (const [exerciseId, detail] of Object.entries(log.details ?? {})) {
+    const fact = facts.get(exerciseId);
+    const name = detail.exerciseName ?? fact?.name ?? '';
+    const loadType = getLoadType({ name, kind: fact?.kind }, preferences);
+    for (const set of detail.sets) total += setLoadVolume(set, loadType, bodyWeight);
+  }
+  return total;
+}
+
+/**
+ * Scores a set for "best set" lists so body weight moves rank by the weight
+ * actually moved, and labels it the way the diary shows it.
+ */
+export function makeSetScorer(
+  logs: LogsByDate,
+  preferences: Pick<Preferences, 'loadTypes'>,
+) {
+  return (set: ExerciseSet, exercise: { name: string; kind?: Exercise['kind'] }, dateKey: string) => {
+    if ((set.holdSeconds ?? '').trim() || exercise.kind === 'stretch') return null;
+    const reps = Number(set.reps);
+    if (!Number.isFinite(reps) || reps <= 0) return null;
+    const loadType = getLoadType(exercise, preferences);
+    const volume = setLoadVolume(set, loadType, bodyWeightOn(dateKey, logs)?.pounds ?? null);
+    if (volume <= 0 && loadType === 'weighted') return null;
+    return { score: volume > 0 ? volume : reps / 1000, label: formatLoggedSet(set, loadType) };
+  };
 }

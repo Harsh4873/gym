@@ -441,7 +441,7 @@ export function useDiary(options: UseDiaryOptions) {
     [logs, getExercises, todayKey, preferences],
   );
 
-  const restRemaining = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : 0;
+  const restRemaining = rest ? Math.min(rest.total, Math.max(0, Math.ceil((rest.endsAt - now) / 1000))) : 0;
   const elapsedSeconds = log.startedAt && !log.finishedAt && selectedDate === todayKey
     ? Math.max(0, Math.floor((now - Date.parse(log.startedAt)) / 1000))
     : 0;
