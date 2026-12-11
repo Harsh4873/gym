@@ -268,6 +268,14 @@
   font: inherit;
   font-size: 17px;
   font-weight: 700;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.dy-bw-form input::-webkit-outer-spin-button,
+.dy-bw-form input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
 }
 
 .dy-bw-form button {
