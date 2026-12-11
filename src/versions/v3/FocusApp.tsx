@@ -17,10 +17,12 @@ export default function FocusApp() {
   const [showList, setShowList] = useState(false);
   const [restOpen, setRestOpen] = useState(false);
   const [summary, setSummary] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
 
   useEffect(() => {
     setIndex(Math.max(0, preview.items.findIndex((item) => !isComplete(item))));
     setSummary(false);
+    setReviewing(false);
     // A new day starts at its first open exercise.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preview.selectedDate]);
@@ -79,8 +81,15 @@ export default function FocusApp() {
         </div>
       </header>
 
-      {summary || preview.log.finishedAt ? (
-        <Summary preview={preview} onBack={() => setSummary(false)} />
+      {summary || (preview.log.finishedAt && !reviewing) ? (
+        <Summary
+          preview={preview}
+          onBack={() => {
+            setSummary(false);
+            setReviewing(true);
+            setIndex(0);
+          }}
+        />
       ) : (
         <ExerciseFocus
           key={item.exercise.id}
@@ -109,6 +118,7 @@ export default function FocusApp() {
           onPick={(next) => {
             go(next);
             setSummary(false);
+            setReviewing(true);
             setShowList(false);
           }}
           onFinish={() => {
@@ -373,12 +383,12 @@ function Summary({ preview, onBack }: { preview: Preview; onBack: () => void }) 
         <div><b>{stats.volume.toLocaleString()}</b><span>lb</span></div>
         <div><b>{stats.exercisesDone}/{stats.exercises}</b><span>exercises</span></div>
       </div>
-      {!finished && (
-        <div className="v3-actions">
+      <div className="v3-actions">
+        {!finished && (
           <button type="button" className="v3-primary" disabled={stats.done === 0} onClick={preview.finish}>Finish workout</button>
-          <button type="button" className="v3-secondary" onClick={onBack}>Keep going</button>
-        </div>
-      )}
+        )}
+        <button type="button" className="v3-secondary" onClick={onBack}>{finished ? 'Look over each exercise' : 'Keep going'}</button>
+      </div>
     </main>
   );
 }
