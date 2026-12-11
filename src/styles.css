@@ -5831,6 +5831,12 @@ a:focus-visible {
   gap: var(--space-2);
 }
 
+.logbook-head-tools [data-tip]:hover::after {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
 .logbook-head-tools .icon-only-button.active {
   color: var(--color-text-on-accent);
   border-color: var(--color-accent);
@@ -5890,10 +5896,13 @@ a:focus-visible {
   border: 1px dashed var(--color-border-strong);
   border-radius: 20px;
   background: var(--color-bg-secondary);
+}
+
+.block-board.editing .board-block-body {
   animation: block-wiggle 2.4s ease-in-out infinite;
 }
 
-.block-board.editing .board-block:nth-child(2n) {
+.block-board.editing .board-block:nth-child(2n) .board-block-body {
   animation-delay: -1.2s;
 }
 
@@ -5901,6 +5910,9 @@ a:focus-visible {
   border-style: solid;
   border-color: var(--color-accent);
   box-shadow: var(--shadow-lg);
+}
+
+.block-board.editing .board-block.dragging .board-block-body {
   animation: none;
 }
 
