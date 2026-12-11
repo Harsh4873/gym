@@ -2654,7 +2654,7 @@ function MilestonesView({
       <section className="timeline-section progress-section">
         <div className="section-title">
           <TrendingUp aria-hidden="true" />
-          <h3>Weekly load</h3>
+          <h3>Last 7 days</h3>
         </div>
         <div className="load-bars" role="list">
           {stats.weeklyTrend.map((entry) => (
@@ -2662,11 +2662,11 @@ function MilestonesView({
               key={entry.dateKey}
               role="listitem"
               className="load-bar"
-              data-tip={`Week of ${formatShortDate(entry.dateKey)} · ${entry.volume.toLocaleString()} lb`}
-              aria-label={`Week of ${formatShortDate(entry.dateKey)}, ${entry.volume.toLocaleString()} pounds`}
+              data-tip={`${formatShortDate(entry.dateKey)} · ${entry.volume.toLocaleString()} lb`}
+              aria-label={`${formatShortDate(entry.dateKey)}, ${entry.volume.toLocaleString()} pounds lifted`}
             >
               <span style={{ height: `${Math.max(3, Math.round((entry.volume / maxVolume) * 100))}%` }} />
-              <small>{formatShortDate(entry.dateKey).replace(/^\w+,?\s*/, '')}</small>
+              <small>{parseDateKey(entry.dateKey).toLocaleDateString('en-US', { weekday: 'narrow' })}</small>
             </div>
           ))}
         </div>
