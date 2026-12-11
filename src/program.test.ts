@@ -5,6 +5,7 @@ import {
   DEFAULT_PROGRAM,
   daysBetweenDateKeys,
   getSessionForDate,
+  isScheduleRestDay,
   getWorkoutSectionKey,
   inferExerciseKind,
   isStretchExercise,
@@ -91,10 +92,40 @@ describe('8-day CBL/SARMS rotation', () => {
     expect(getSessionForDate('2026-11-20')).toBe('SARMS R2');
     expect(getSessionForDate('2026-11-13')).toBe('CBL R3');
     expect(getSessionForDate('2025-11-21')).toBe('SARMS R4');
-    expect(getSessionForDate('2028-11-21')).toBe('SARMS R4');
     expect(daysBetweenDateKeys('2026-11-21', '2026-11-21')).toBe(0);
     expect(daysBetweenDateKeys('2026-11-21', '2026-11-29')).toBe(8);
     expect(daysBetweenDateKeys('2026-11-29', '2026-11-21')).toBe(-8);
+  });
+
+  it('follows the Mon-Sat calendar from Dec 11 and keeps Sundays out of the rotation', () => {
+    const calendar: Array<[string, string]> = [
+      ['2026-12-10', 'SARMS R4'],
+      ['2026-12-11', 'SARMS R3'],
+      ['2026-12-12', 'CBL R3'],
+      ['2026-12-14', 'CBL R4'],
+      ['2026-12-15', 'SARMS R4'],
+      ['2026-12-16', 'CBL R1'],
+      ['2026-12-17', 'SARMS R1'],
+      ['2026-12-18', 'CBL R2'],
+      ['2026-12-19', 'SARMS R2'],
+      ['2026-12-21', 'CBL R3'],
+      ['2026-12-22', 'SARMS R3'],
+      ['2026-12-23', 'CBL R4'],
+      ['2026-12-24', 'SARMS R4'],
+      ['2026-12-25', 'CBL R1'],
+      ['2026-12-26', 'SARMS R1'],
+      ['2026-12-28', 'CBL R2'],
+      ['2027-01-04', 'CBL R1'],
+    ];
+    for (const [dateKey, session] of calendar) {
+      expect(getSessionForDate(dateKey), dateKey).toBe(session);
+    }
+    for (const sunday of ['2026-12-13', '2026-12-20', '2026-12-27', '2027-01-03']) {
+      expect(isScheduleRestDay(sunday), sunday).toBe(true);
+    }
+    for (const day of ['2026-12-06', '2026-12-11', '2026-12-12', '2026-12-14', '2026-12-26']) {
+      expect(isScheduleRestDay(day), day).toBe(false);
+    }
   });
 
   it('is date-offset based, so two Saturdays can be different sessions', () => {

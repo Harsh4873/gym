@@ -103,6 +103,8 @@ import {
   programDaySlug,
   sectionFieldsForAddedExercise,
   SESSION_IDS,
+  WEEKLY_SCHEDULE_START,
+  isScheduleRestDay,
   WEEK_DAYS,
 } from './program';
 import {
@@ -1233,12 +1235,28 @@ export function buildCycleDays(
   todayKey: string,
   getExercises: GetExercisesForDate,
 ): CycleDay[] {
+  const previousDay = (key: string) => toDateKey(addDays(parseDateKey(key), -1));
+  const nextDay = (key: string) => toDateKey(addDays(parseDateKey(key), 1));
+  // Walk back over training days to the first session of the rotation, but not
+  // across the switch to the weekly schedule, so the strip always holds dateKey.
   let start = dateKey;
-  for (let step = 0; step < SESSION_IDS.length && getSessionForDate(start) !== SESSION_IDS[0]; step += 1) {
-    start = toDateKey(addDays(parseDateKey(start), -1));
+  for (let step = 0; step < 14 && getSessionForDate(start) !== SESSION_IDS[0]; step += 1) {
+    let previous = previousDay(start);
+    while (isScheduleRestDay(previous)) {
+      previous = previousDay(previous);
+    }
+    if (dateKey >= WEEKLY_SCHEDULE_START && previous < WEEKLY_SCHEDULE_START) {
+      break;
+    }
+    start = previous;
   }
-  return SESSION_IDS.map((_, index) => {
-    const key = toDateKey(addDays(parseDateKey(start), index));
+  const keys: string[] = [];
+  for (let key = start; keys.length < SESSION_IDS.length; key = nextDay(key)) {
+    if (!isScheduleRestDay(key)) {
+      keys.push(key);
+    }
+  }
+  return keys.map((key) => {
     const dayExercises = getExercises(key);
     const dayLog = normalizeLog(key, logs[key]);
     return {
@@ -4093,7 +4111,7 @@ function SettingsView({
             <Target aria-hidden="true" />
             <h3>Weekly rhythm</h3>
           </div>
-          <p>Set a realistic number of finished sessions for each Monday-Sunday calendar week. The training split itself is an 8-day CBL/SARMS cycle with no rest days.</p>
+          <p>Set a realistic number of finished sessions for each Monday-Sunday calendar week. The CBL/SARMS rotation moves one session per day, Monday to Saturday. Sunday is a walk and abs.</p>
           <label className="settings-field">
             <span>Logbook style</span>
             <select

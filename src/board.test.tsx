@@ -76,6 +76,19 @@ describe('cycle strip', () => {
     expect(days.some((day) => day.dateKey === '2026-11-21')).toBe(true);
     expect(getSessionForDate(days[days.length - 1].dateKey)).toBe(SESSION_IDS[SESSION_IDS.length - 1]);
   });
+
+  it('skips Sundays on the weekly schedule and always holds the date', () => {
+    const days = buildCycleDays('2026-12-22', {}, '2026-12-22', () => exercises);
+    expect(days.map((day) => day.dateKey)).toEqual([
+      '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19',
+      '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24',
+    ]);
+    expect(days[0].session).toBe('CBL R1');
+
+    const firstWeek = buildCycleDays('2026-12-11', {}, '2026-12-11', () => exercises);
+    expect(firstWeek[0].dateKey).toBe('2026-12-11');
+    expect(firstWeek.map((day) => day.dateKey)).not.toContain('2026-12-13');
+  });
 });
 
 describe('routes', () => {
