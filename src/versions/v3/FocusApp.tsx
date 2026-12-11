@@ -140,7 +140,7 @@ function BigStepper({ label, unit, value, placeholder, step, onChange }: { label
   };
   return (
     <div className="v3-stepper">
-      <span className="v3-stepper-label">{label} · {unit}</span>
+      <span className="v3-stepper-label">{unit === label.toLowerCase() ? label : `${label} · ${unit}`}</span>
       <label>
         <input
           type="number"
