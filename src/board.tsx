@@ -250,7 +250,6 @@ export function BlockBoard({
                     <button
                       type="button"
                       aria-label={`${hidden ? 'Show' : 'Hide'} ${definition?.label}`}
-                      aria-pressed={!hidden}
                       onClick={() => onChange?.(toggleBlockHidden(layout, id))}
                     >
                       {hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
