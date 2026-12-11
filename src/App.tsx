@@ -18,6 +18,12 @@ import {
   CloudOff,
   Database,
   Download,
+  Ellipsis,
+  History,
+  LayoutGrid,
+  CalendarRange,
+  Timer,
+  TrendingUp,
   Dumbbell,
   ExternalLink,
   Flame,
@@ -47,7 +53,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { ComponentType, CSSProperties, Dispatch, DragEvent, SetStateAction, SVGProps } from 'react';
+import type { ComponentType, CSSProperties, Dispatch, ReactNode, SetStateAction, SVGProps } from 'react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   addDays,
@@ -113,6 +119,10 @@ import {
   serializeGymBackup,
 } from './storage';
 import { useGymSync, type GymSyncController, type GymSyncStatus } from './useGymSync';
+import { ActionSheet, BlockBoard, ExerciseSheetLead, MiniRing, ProgressRing, Sparkline, useSheetHistory } from './board';
+import { buildPersonalRecords, collectExerciseSessions, heatmapWeeks } from './insights';
+import { DEFAULT_LAYOUT, LOGBOOK_BLOCKS, loadLayout, saveLayout, type BlockId, type BoardLayout } from './layout';
+import { useSortable } from './useSortable';
 import type {
   DayStatus,
   Exercise,
@@ -153,12 +163,12 @@ interface ExerciseGroup {
 const TABS: Array<{ id: TabId; label: string; icon: IconType }> = [
   { id: 'logbook', label: 'Logbook', icon: BookOpen },
   { id: 'calendar', label: 'Calendar', icon: CalendarDays },
-  { id: 'week', label: 'Week', icon: ListChecks },
   { id: 'milestones', label: 'Progress', icon: Trophy },
   { id: 'search', label: 'Search', icon: Search },
-  { id: 'settings', label: 'Settings', icon: Settings },
 ];
-const BOTTOM_TABS = TABS.filter((tab) => tab.id !== 'settings');
+const ROUTES: TabId[] = [...TABS.map((tab) => tab.id), 'settings'];
+// Old links keep working: the Week tab folded into Calendar.
+const ROUTE_ALIASES: Record<string, TabId> = { today: 'logbook', week: 'calendar' };
 
 const STATUS_LABELS: Record<DayStatus, string> = {
   completed: 'Completed',
@@ -196,8 +206,8 @@ export function parseAppHash(hash: string): { tab: TabId; searchQuery: string } 
   const queryStart = raw.indexOf('?');
   const path = (queryStart === -1 ? raw : raw.slice(0, queryStart)).trim();
   const queryString = queryStart === -1 ? '' : raw.slice(queryStart + 1);
-  const normalizedPath = path === 'today' ? 'logbook' : path;
-  const tab = TABS.some((item) => item.id === normalizedPath) ? (normalizedPath as TabId) : 'logbook';
+  const normalizedPath = ROUTE_ALIASES[path] ?? path;
+  const tab = ROUTES.includes(normalizedPath as TabId) ? (normalizedPath as TabId) : 'logbook';
   if (tab !== 'search' || !queryString) {
     return { tab, searchQuery: '' };
   }
@@ -230,15 +240,17 @@ export function isolateExerciseRowActivation(event: { stopPropagation: () => voi
 
 export function ExerciseVisualButton({
   name,
+  image,
   onOpen,
 }: {
   name: string;
+  image?: string;
   onOpen: (name: string) => void;
 }) {
   return (
     <button
       type="button"
-      className="exercise-visual-button"
+      className={`exercise-visual-button ${image ? 'has-image' : ''}`}
       aria-label={`View guide for ${name}`}
       onClick={(event) => {
         isolateExerciseRowActivation(event);
@@ -249,7 +261,7 @@ export function ExerciseVisualButton({
       onKeyDown={isolateExerciseRowActivation}
       onKeyUp={isolateExerciseRowActivation}
     >
-      <Search aria-hidden="true" />
+      {image ? <img src={image} alt="" loading="lazy" decoding="async" /> : <Search aria-hidden="true" />}
       <span>Guide</span>
     </button>
   );
@@ -1111,7 +1123,6 @@ function AppHeader({
         <GymLogo />
         <span>
           <strong>Gym</strong>
-          <small>harsh.bet / gym</small>
         </span>
       </a>
 
@@ -1151,21 +1162,6 @@ function AppHeader({
   );
 }
 
-function AppFooter() {
-  return (
-    <footer className="app-footer">
-      <div>
-        <GymLogo />
-        <span>
-          <strong>Gym</strong>
-          <small>Train · record · progress</small>
-        </span>
-      </div>
-      <p>Local-first by default, securely synced across your devices when you sign in.</p>
-    </footer>
-  );
-}
-
 function WorkoutBlockHeading({
   exercise,
   className = 'workout-block-heading',
@@ -1184,6 +1180,41 @@ function WorkoutBlockHeading({
   );
 }
 
+interface CycleDay {
+  dateKey: string;
+  session: string;
+  weekday: string;
+  status: DayStatus;
+  progress: ReturnType<typeof getProgressMeta>;
+  volume: number;
+}
+
+/** The 8 days of the program cycle that contains dateKey, first session to last. */
+export function buildCycleDays(
+  dateKey: string,
+  logs: LogsByDate,
+  todayKey: string,
+  getExercises: GetExercisesForDate,
+): CycleDay[] {
+  let start = dateKey;
+  for (let step = 0; step < SESSION_IDS.length && getSessionForDate(start) !== SESSION_IDS[0]; step += 1) {
+    start = toDateKey(addDays(parseDateKey(start), -1));
+  }
+  return SESSION_IDS.map((_, index) => {
+    const key = toDateKey(addDays(parseDateKey(start), index));
+    const dayExercises = getExercises(key);
+    const dayLog = normalizeLog(key, logs[key]);
+    return {
+      dateKey: key,
+      session: getSessionForDate(key),
+      weekday: parseDateKey(key).toLocaleDateString('en-US', { weekday: 'narrow' }),
+      status: getDayStatus(key, dayLog, todayKey, dayExercises),
+      progress: getProgressMeta(dayExercises, dayLog),
+      volume: getLogVolume(dayLog),
+    };
+  });
+}
+
 export function WorkoutPanel({
   dateKey,
   exercises,
@@ -1198,6 +1229,12 @@ export function WorkoutPanel({
   onUpdate,
   onClear,
   onOpenExerciseGuide,
+  layout = DEFAULT_LAYOUT,
+  editingLayout = false,
+  onLayoutChange,
+  onSelectDate,
+  onToggleView,
+  library = [],
 }: {
   dateKey: string;
   exercises: Exercise[];
@@ -1211,15 +1248,19 @@ export function WorkoutPanel({
   canRenameTemplate: (exerciseId: string) => boolean;
   onUpdate: (updater: (log: WorkoutLog) => WorkoutLog) => void;
   onClear: () => void;
-  onOpenExerciseGuide: (name: string) => void;
+  onOpenExerciseGuide?: (name: string) => void;
+  layout?: BoardLayout;
+  editingLayout?: boolean;
+  onLayoutChange?: (layout: BoardLayout) => void;
+  onSelectDate?: (dateKey: string) => void;
+  onToggleView?: () => void;
+  library?: FreeExerciseRecord[];
 }) {
   const [firstSupersetId, setFirstSupersetId] = useState(exercises[0]?.id ?? '');
   const [secondSupersetId, setSecondSupersetId] = useState(exercises[1]?.id ?? '');
-  const [draggedGroupId, setDraggedGroupId] = useState<string | null>(null);
-  const [dragOverGroupId, setDragOverGroupId] = useState<string | null>(null);
-  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [sheetExerciseId, setSheetExerciseId] = useState<string | null>(null);
   const [supersetToolsOpen, setSupersetToolsOpen] = useState(false);
-  const [notesOpen, setNotesOpen] = useState(false);
   const [reorderMode, setReorderMode] = useState(false);
   const [collapsedExerciseIds, setCollapsedExerciseIds] = useState<string[]>(() => finishedExerciseIds(exercises, log));
   const [settledFinishedIds, setSettledFinishedIds] = useState<string[]>(() => finishedExerciseIds(exercises, log));
@@ -1236,6 +1277,7 @@ export function WorkoutPanel({
   const [restTimer, setRestTimer] = useState<RestTimerState>(() => loadRestTimer(dateKey));
   const restSeconds = getRestSeconds(restTimer, clockNow);
   const restRunning = Boolean(restTimer.endsAt && restSeconds > 0);
+  const [restTotal, setRestTotal] = useState(() => Math.max(preferences.defaultRestSeconds, getRestSeconds(restTimer, Date.now())));
   const checklistMode = preferences.logbookView === 'checklist';
   const exerciseSignature = exercises.map((exercise) => `${exercise.id}:${exercise.name}`).join('|');
   const finishedExerciseSignature = [...new Set([...log.completed, ...log.skipped])].sort().join('|');
@@ -1281,6 +1323,21 @@ export function WorkoutPanel({
   const previousByExerciseId = exerciseHistory.previous;
   const previousBestByExerciseId = exerciseHistory.best;
   const hasPreviousWorkout = exercises.some((exercise) => Boolean(previousByExerciseId.get(exercise.id)));
+  const guideByExerciseId = useMemo(() => {
+    const map = new Map<string, ExerciseGuide>();
+    exercises.forEach((exercise) => {
+      map.set(
+        exercise.id,
+        resolvePersonalExerciseGuide(exercise.name, library, getExerciseKind(exercise) === 'stretch' ? 'stretch' : 'strength'),
+      );
+    });
+    return map;
+  }, [exerciseSignature, library]);
+  const sheetHistory = useSheetHistory(sheetExerciseId !== null, () => setSheetExerciseId(null));
+  const openSheet = (exerciseId: string) => {
+    setSheetExerciseId(exerciseId);
+  };
+  const closeSheet = sheetHistory.close;
 
   useEffect(() => {
     const available = exercises.filter((exercise) => !pairedIds.has(exercise.id));
@@ -1292,6 +1349,7 @@ export function WorkoutPanel({
     setEditingExerciseId(null);
     setExerciseNameDraft('');
     setSupersetToolsOpen(false);
+    setReorderMode(false);
   }, [dateKey, exerciseSignature]);
 
   useEffect(() => {
@@ -1372,6 +1430,7 @@ export function WorkoutPanel({
     const exercise = exercises.find((candidate) => candidate.id === exerciseId);
     if (!wasCompleted && exercise && !checklistMode) {
       const nextRestSeconds = exercise.target.restSeconds ?? preferences.defaultRestSeconds;
+      setRestTotal(nextRestSeconds);
       setRestTimer((current) => restTimerAfterComplete(current, nextRestSeconds, Date.now()));
     }
 
@@ -1554,44 +1613,16 @@ export function WorkoutPanel({
     reorderGroups(nextGroups);
   };
 
-  const handleDragStart = (event: DragEvent<HTMLButtonElement>, groupId: string) => {
-    setDraggedGroupId(groupId);
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', groupId);
-  };
-
-  const handleDragOver = (event: DragEvent<HTMLElement>, targetGroupId: string) => {
-    const sourceGroupId = draggedGroupId || event.dataTransfer.getData('text/plain');
-    if (!sourceGroupId || sourceGroupId === targetGroupId) {
+  const groupSort = useSortable(groups.map((group) => group.id), (groupId, toIndex) => {
+    const fromIndex = groups.findIndex((group) => group.id === groupId);
+    if (fromIndex < 0 || fromIndex === toIndex) {
       return;
     }
-
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    setDragOverGroupId(targetGroupId);
-  };
-
-  const handleDrop = (event: DragEvent<HTMLElement>, targetGroupId: string) => {
-    event.preventDefault();
-    const sourceGroupId = draggedGroupId || event.dataTransfer.getData('text/plain');
-    setDraggedGroupId(null);
-    setDragOverGroupId(null);
-
-    if (!sourceGroupId || sourceGroupId === targetGroupId) {
-      return;
-    }
-
-    const sourceIndex = groups.findIndex((group) => group.id === sourceGroupId);
-    const targetIndex = groups.findIndex((group) => group.id === targetGroupId);
-    if (sourceIndex < 0 || targetIndex < 0) {
-      return;
-    }
-
     const nextGroups = [...groups];
-    const [movedGroup] = nextGroups.splice(sourceIndex, 1);
-    nextGroups.splice(targetIndex, 0, movedGroup);
+    const [movedGroup] = nextGroups.splice(fromIndex, 1);
+    nextGroups.splice(toIndex, 0, movedGroup);
     reorderGroups(nextGroups);
-  };
+  });
 
   const addSuperset = () => {
     if (!canAddSuperset) {
@@ -1714,6 +1745,9 @@ export function WorkoutPanel({
   };
 
   const setRestPreset = (seconds: number) => {
+    if (seconds > 0) {
+      setRestTotal(seconds);
+    }
     setRestTimer({
       dateKey,
       remainingSeconds: seconds,
@@ -1756,210 +1790,197 @@ export function WorkoutPanel({
     setRestTimer({ dateKey, remainingSeconds: 0 });
   };
 
-  return (
-    <section
-      className={`workout-stage ${reorderMode ? 'reorder-mode' : ''} ${checklistMode ? 'checklist-mode' : ''}`}
-      aria-label={`${formatDateLabel(dateKey)} workout`}
+  const kindLabel = (exercise: Exercise) => (getExerciseKind(exercise) === 'stretch' ? 'stretch' : 'strength');
+  const sheetExercise = sheetExerciseId ? exercises.find((exercise) => exercise.id === sheetExerciseId) ?? null : null;
+  const headline = log.daySkipped
+    ? 'Day skipped'
+    : sessionFinished
+      ? 'Session finished'
+      : sessionActive
+        ? 'Session live'
+        : sessionLogged
+          ? 'Workout logged'
+          : progress.completed > 0
+            ? 'In progress'
+            : 'Ready to start';
+  const restFraction = restTotal > 0 ? Math.min(1, restSeconds / restTotal) : 0;
+  const cycle = buildCycleDays(dateKey, logs, todayKey, getExercises);
+  const recentEntries = Object.values(logs)
+    .filter((entry) => hasTrainingActivity(entry) || hasPlanActivity(entry))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 6);
+
+  const primaryAction = checklistMode ? null : sessionActive ? (
+    <button
+      className="icon-text-button primary session-primary-action"
+      type="button"
+      onClick={finishSession}
+      disabled={!canFinish}
+      title={!canFinish ? 'Log at least one exercise before finishing' : undefined}
     >
-      <div className="workout-banner">
-        <div>
-          <p className="eyebrow">{formatDateLabel(dateKey)} · {getSessionForDate(dateKey)}</p>
-          <h2>{progress.completed}/{progress.total} logged</h2>
-          <p className="program-notes">{PROGRAM_NOTES}</p>
-          <div className="banner-chips">
-            <StatusPill status={status} />
-            {!checklistMode && (
-              <span className="session-chip">
-                {sessionFinished
-                  ? 'Session finished'
-                  : sessionActive
-                    ? 'Session live'
-                    : sessionLogged
-                      ? 'Workout logged'
-                      : 'Ready to start'}
-              </span>
-            )}
-            {!checklistMode && log.startedAt && <span className="elapsed-chip">{formatDuration(sessionDurationSeconds)} elapsed</span>}
-            <span className="desktop-session-chip">{activeSupersets.length} supersets</span>
-            <span className="desktop-session-chip">{supersetExerciseCount} paired</span>
-            {!checklistMode && <span className="sets-chip">{loggedSets} sets</span>}
-            {!checklistMode && <span className="desktop-session-chip">{sessionVolume.toLocaleString()} lb</span>}
-            {!checklistMode && restSeconds > 0 && (
-              <span className="rest-chip">
-                Rest {Math.floor(restSeconds / 60)}:{String(restSeconds % 60).padStart(2, '0')}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="progress-orb" style={{ '--progress': `${progress.percent}%` } as CSSProperties}>
-          <strong>{progress.percent}%</strong>
-          <span>{progress.skipped} skipped</span>
-        </div>
-      </div>
+      <Square aria-hidden="true" />
+      <span>Finish</span>
+    </button>
+  ) : sessionFinished ? (
+    <button className="icon-text-button session-primary-action" type="button" onClick={reopenSession}>
+      <Play aria-hidden="true" />
+      <span>Reopen</span>
+    </button>
+  ) : !log.startedAt && !sessionLogged && !log.daySkipped ? (
+    <button
+      className="icon-text-button primary session-primary-action"
+      type="button"
+      onClick={startSession}
+      disabled={exercises.length === 0}
+    >
+      <Play aria-hidden="true" />
+      <span>Start workout</span>
+    </button>
+  ) : null;
 
-      <div className="session-toolbar">
-        <div className="session-actions">
-          {!checklistMode && !log.startedAt && !log.finishedAt && !sessionLogged && (
-            <button
-              className="icon-text-button primary session-primary-action"
-              type="button"
-              onClick={startSession}
-              disabled={exercises.length === 0}
-            >
-              <Play aria-hidden="true" />
-              <span>Start workout</span>
-            </button>
-          )}
-          {!checklistMode && sessionActive && (
-            <button
-              className="icon-text-button primary session-primary-action"
-              type="button"
-              onClick={finishSession}
-              disabled={!canFinish}
-              title={!canFinish ? 'Log at least one exercise before finishing' : undefined}
-            >
-              <Square aria-hidden="true" />
-              <span>Finish session</span>
-            </button>
-          )}
-          {!checklistMode && sessionFinished && (
-            <button className="icon-text-button session-primary-action" type="button" onClick={reopenSession}>
-              <Play aria-hidden="true" />
-              <span>Reopen session</span>
-            </button>
-          )}
-          <button className="icon-text-button" type="button" onClick={completeAll} disabled={exercises.length === 0}>
-            <Check aria-hidden="true" />
-            <span>Complete all</span>
-          </button>
-          {!checklistMode && (
-            <button className="icon-text-button" type="button" onClick={usePreviousWorkout} disabled={!hasPreviousWorkout}>
-              <RotateCcw aria-hidden="true" />
-              <span>Load last workout</span>
-            </button>
-          )}
-          <button className="icon-text-button" type="button" onClick={skipDay}>
-            <Ban aria-hidden="true" />
-            <span>Skip day</span>
-          </button>
-          <button
-            className="icon-only-button"
-            type="button"
-            onClick={onClear}
-            aria-label="Clear day"
-            disabled={!hasSavedLog}
-          >
-            <X aria-hidden="true" />
-          </button>
-        </div>
-
+  const sessionBlock = (
+    <div className={`session-hero ${status}`}>
+      <ProgressRing
+        percent={progress.percent}
+        size={96}
+        label={`${progress.completed} of ${progress.total} exercises done, ${progress.skipped} skipped`}
+      >
+        <strong>{progress.completed}<small>/{progress.total}</small></strong>
+        <span>done</span>
+      </ProgressRing>
+      <div className="session-hero-copy">
+        <p className="eyebrow" data-tip={PROGRAM_NOTES}>
+          {getSessionForDate(dateKey)} <StatusPill status={status} />
+        </p>
+        <h2>{headline}</h2>
         {!checklistMode && (
-        <div className={`rest-control ${restSeconds > 0 ? 'active' : ''}`}>
-          <div className="rest-readout">
-            <Clock3 aria-hidden="true" />
-            <span>Rest</span>
-            <strong>{formatDuration(restSeconds)}</strong>
+          <div className="hero-stats">
+            <span data-tip="Sets logged"><b>{loggedSets}</b> sets</span>
+            <span data-tip="Pounds x reps, all sets"><b>{sessionVolume.toLocaleString()}</b> lb</span>
+            {log.startedAt && <span data-tip="Time in session"><b>{formatDuration(sessionDurationSeconds)}</b></span>}
           </div>
-          <div className="rest-presets" aria-label="Rest timer presets">
-            {[60, 90, 120].map((seconds) => (
-              <button key={seconds} type="button" onClick={() => setRestPreset(seconds)}>
-                {seconds}s
-              </button>
-            ))}
-          </div>
-          <button
-            className="icon-only-button small"
-            type="button"
-            onClick={() => {
-              if (restRunning) {
-                setRestTimer({ dateKey, remainingSeconds: restSeconds });
-              } else {
-                setRestPreset(restSeconds || preferences.defaultRestSeconds);
-              }
-            }}
-            aria-label={restRunning ? 'Pause rest timer' : 'Start rest timer'}
-          >
-            {restRunning ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-          </button>
-          <button
-            className="icon-only-button small"
-            type="button"
-            onClick={() => {
-              setRestTimer({ dateKey, remainingSeconds: 0 });
-            }}
-            aria-label="Reset rest timer"
-          >
-            <Square aria-hidden="true" />
-          </button>
-        </div>
         )}
       </div>
-
-      <div className={`mobile-workout-tools ${mobileToolsOpen ? 'open' : ''}`}>
+      <div className="hero-actions">
+        {primaryAction}
         <button
-          className="mobile-panel-toggle"
+          className="icon-only-button"
           type="button"
-          aria-expanded={mobileToolsOpen}
-          onClick={() => setMobileToolsOpen((current) => !current)}
+          aria-label="More workout actions"
+          aria-haspopup="dialog"
+          onClick={() => setMenuOpen(true)}
         >
-          <Settings aria-hidden="true" />
-          <span>Workout tools</span>
-          <ChevronDown aria-hidden="true" />
+          <Ellipsis aria-hidden="true" />
         </button>
-        <div className="mobile-workout-tools-body">
-          <div className="mobile-tool-actions">
-            <button className="icon-text-button" type="button" onClick={completeAll} disabled={exercises.length === 0}>
-              <Check aria-hidden="true" />
-              <span>Complete all</span>
-            </button>
-            {!checklistMode && (
-              <button className="icon-text-button" type="button" onClick={usePreviousWorkout} disabled={!hasPreviousWorkout}>
-                <RotateCcw aria-hidden="true" />
-                <span>Load last</span>
-              </button>
-            )}
-            <button
-              className={`icon-text-button ${reorderMode ? 'active' : ''}`}
-              type="button"
-              aria-pressed={reorderMode}
-              onClick={() => setReorderMode((current) => !current)}
-            >
-              <GripVertical aria-hidden="true" />
-              <span>Reorder</span>
-            </button>
-            <button className="icon-text-button" type="button" onClick={skipDay}>
-              <Ban aria-hidden="true" />
-              <span>Skip day</span>
-            </button>
-            <button className="icon-text-button danger" type="button" onClick={onClear} disabled={!hasSavedLog}>
-              <X aria-hidden="true" />
-              <span>Clear log</span>
-            </button>
-          </div>
+      </div>
+    </div>
+  );
 
+  const cycleBlock = (
+    <div className="cycle-card">
+      <div className="block-title">
+        <CalendarRange aria-hidden="true" />
+        <h3>8-day cycle</h3>
+      </div>
+      <div className="cycle-strip" role="group" aria-label="Days in this cycle">
+        {cycle.map((day) => (
+          <button
+            key={day.dateKey}
+            type="button"
+            className={`cycle-day ${day.status} ${day.dateKey === dateKey ? 'selected' : ''} ${day.dateKey === todayKey ? 'today' : ''}`}
+            aria-pressed={day.dateKey === dateKey}
+            aria-label={`${formatDateLabel(day.dateKey)}, ${day.session}, ${STATUS_LABELS[day.status]}`}
+            data-tip={`${formatShortDate(day.dateKey)} · ${day.progress.completed}/${day.progress.total} done${day.volume ? ` · ${day.volume.toLocaleString()} lb` : ''}`}
+            onClick={() => onSelectDate?.(day.dateKey)}
+          >
+            <span className="cycle-weekday">{day.weekday}</span>
+            <MiniRing percent={day.progress.percent} />
+            <span className="cycle-session">{day.session.replace(' ', ' ')}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const timerBlock = checklistMode ? null : (
+    <div className={`rest-card ${restSeconds > 0 ? 'active' : ''} ${restRunning ? 'running' : ''}`}>
+      <ProgressRing percent={Math.round(restFraction * 100)} size={68} stroke={7} tone="rest" label={`Rest ${formatDuration(restSeconds)}`}>
+        <strong className="rest-readout-value">{formatDuration(restSeconds)}</strong>
+      </ProgressRing>
+      <div className="rest-card-body">
+        <span className="block-kicker"><Timer aria-hidden="true" /> Rest timer</span>
+        <div className="rest-presets" aria-label="Rest timer presets">
+          {[60, 90, 120, 180].map((seconds) => (
+            <button
+              key={seconds}
+              type="button"
+              className={restTotal === seconds && restSeconds > 0 ? 'active' : ''}
+              onClick={() => setRestPreset(seconds)}
+            >
+              {seconds < 120 ? `${seconds}s` : `${seconds / 60}m`}
+            </button>
+          ))}
         </div>
       </div>
-
-      <section className={`superset-builder ${supersetToolsOpen ? 'open' : ''}`} aria-label="Create a superset">
+      <div className="rest-card-actions">
         <button
-          className="mobile-superset-toggle"
+          className="icon-only-button"
           type="button"
-          aria-expanded={supersetToolsOpen}
-          onClick={() => setSupersetToolsOpen((current) => !current)}
+          onClick={() => {
+            if (restRunning) {
+              setRestTimer({ dateKey, remainingSeconds: restSeconds });
+            } else if (restSeconds > 0) {
+              setRestTimer({ dateKey, remainingSeconds: restSeconds, endsAt: Date.now() + restSeconds * 1000 });
+            } else {
+              setRestPreset(preferences.defaultRestSeconds);
+            }
+          }}
+          aria-label={restRunning ? 'Pause rest timer' : 'Start rest timer'}
         >
-          <Link2 aria-hidden="true" />
-          <span>Supersets · {activeSupersets.length} {activeSupersets.length === 1 ? 'pair' : 'pairs'}</span>
-          <ChevronDown aria-hidden="true" />
+          {restRunning ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
         </button>
-        <div className="superset-builder-body">
+        <button
+          className="icon-only-button"
+          type="button"
+          onClick={() => setRestTimer({ dateKey, remainingSeconds: 0 })}
+          aria-label="Reset rest timer"
+          disabled={restSeconds === 0}
+        >
+          <RotateCcw aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+
+  const exercisesBlock = (
+    <div className="exercise-block">
+      {reorderMode && (
+        <div className="reorder-banner" role="status">
+          <GripVertical aria-hidden="true" />
+          <span>Drag the handles to reorder</span>
+          <button className="icon-text-button compact primary" type="button" onClick={() => setReorderMode(false)}>
+            <Check aria-hidden="true" />
+            <span>Done</span>
+          </button>
+        </div>
+      )}
+
+      {supersetToolsOpen && (
+        <section className="superset-builder open" aria-label="Create a superset">
           <div className="superset-builder-heading">
             <div className="section-title">
               <Link2 aria-hidden="true" />
-              <h3>Supersets</h3>
+              <h3>Pair a superset</h3>
             </div>
-            <span>{activeSupersets.length} paired</span>
+            <button
+              className="icon-only-button small"
+              type="button"
+              aria-label="Close superset tools"
+              onClick={() => setSupersetToolsOpen(false)}
+            >
+              <X aria-hidden="true" />
+            </button>
           </div>
-          <p>Pair two exercises for this workout. The pair stays attached to this date.</p>
           <div className="superset-controls">
             <select
               value={firstSupersetId}
@@ -1993,13 +2014,13 @@ export function WorkoutPanel({
                   </option>
                 ))}
             </select>
-            <button className="icon-text-button compact" type="button" onClick={addSuperset} disabled={!canAddSuperset}>
+            <button className="icon-text-button compact primary" type="button" onClick={addSuperset} disabled={!canAddSuperset}>
               <Plus aria-hidden="true" />
-              <span>Add pair</span>
+              <span>Pair</span>
             </button>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <div className="exercise-stack">
         {groups.map((group, groupIndex) => {
@@ -2018,15 +2039,13 @@ export function WorkoutPanel({
 
           return (
             <Fragment key={group.id}>
-              {startsWorkoutBlock && workoutLabel && sectionExercise && (
+              {startsWorkoutBlock && workoutLabel && sectionExercise && !reorderMode && (
                 <WorkoutBlockHeading exercise={sectionExercise} />
               )}
               <article
-                className={`exercise-group ${group.type} ${draggedGroupId === group.id ? 'dragging' : ''} ${
-                  dragOverGroupId === group.id ? 'drop-target' : ''
-                }`}
-                onDragOver={(event) => handleDragOver(event, group.id)}
-                onDrop={(event) => handleDrop(event, group.id)}
+                ref={groupSort.register(group.id)}
+                style={groupSort.itemStyle(group.id)}
+                className={`exercise-group ${group.type} ${groupSort.draggingId === group.id ? 'dragging' : ''}`}
               >
               {group.type === 'superset' && (
                 <div className="group-header">
@@ -2046,47 +2065,44 @@ export function WorkoutPanel({
               )}
 
               <div className="exercise-group-body">
-                <div className="group-move-controls">
-                  <button
-                    className="drag-button"
-                    type="button"
-                    draggable
-                    aria-label={`Drag ${groupLabel} to reorder`}
-                    onDragStart={(event) => handleDragStart(event, group.id)}
-                    onDragEnd={() => {
-                      setDraggedGroupId(null);
-                      setDragOverGroupId(null);
-                    }}
-                  >
-                    <GripVertical aria-hidden="true" />
-                  </button>
-                  <div className="move-pair">
+                {reorderMode && (
+                  <div className="group-move-controls">
                     <button
-                      className="move-mini-button"
+                      className="drag-button"
                       type="button"
-                      aria-label={`Move ${groupLabel} up`}
-                      onClick={() => moveGroup(group.id, -1)}
-                      disabled={!canMoveGroup(groupIndex, -1)}
+                      aria-label={`Drag ${groupLabel} to reorder`}
+                      {...groupSort.handleProps(group.id)}
                     >
-                      <ArrowUp aria-hidden="true" />
+                      <GripVertical aria-hidden="true" />
                     </button>
-                    <button
-                      className="move-mini-button"
-                      type="button"
-                      aria-label={`Move ${groupLabel} down`}
-                      onClick={() => moveGroup(group.id, 1)}
-                      disabled={!canMoveGroup(groupIndex, 1)}
-                    >
-                      <ArrowDown aria-hidden="true" />
-                    </button>
+                    <div className="move-pair">
+                      <button
+                        className="move-mini-button"
+                        type="button"
+                        aria-label={`Move ${groupLabel} up`}
+                        onClick={() => moveGroup(group.id, -1)}
+                        disabled={!canMoveGroup(groupIndex, -1)}
+                      >
+                        <ArrowUp aria-hidden="true" />
+                      </button>
+                      <button
+                        className="move-mini-button"
+                        type="button"
+                        aria-label={`Move ${groupLabel} down`}
+                        onClick={() => moveGroup(group.id, 1)}
+                        disabled={!canMoveGroup(groupIndex, 1)}
+                      >
+                        <ArrowDown aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="group-exercise-list">
                   {group.exercises.map((exercise) => {
                     const completed = log.completed.includes(exercise.id);
                     const skipped = log.skipped.includes(exercise.id);
-                    const collapsed = collapsedExerciseIds.includes(exercise.id);
+                    const collapsed = reorderMode || collapsedExerciseIds.includes(exercise.id);
                     const detail = log.details[exercise.id] ?? createEmptyExerciseDetail();
                     const exerciseKind = getExerciseKind(exercise);
                     const isStretch = exerciseKind === 'stretch';
@@ -2094,11 +2110,13 @@ export function WorkoutPanel({
                     const lastSummary = previous
                       ? formatSetSummary(previous.detail.sets, isStretch ? 'stretch' : 'strength')
                       : '';
-                    const currentSummary = formatSetSummary(detail.sets, isStretch ? 'stretch' : 'strength');
                     const previousBest = previousBestByExerciseId.get(exercise.id) ?? 0;
                     const currentBest = Math.max(0, ...detail.sets.map(getSetVolume));
                     const hasLocalPr = exerciseKind === 'strength' && currentBest > 0 && currentBest > previousBest;
                     const canUseLastSets = Boolean(previous && isExerciseDetailEmpty(detail));
+                    const doneSets = detail.sets.filter(isSetFilled).length;
+                    const targetSets = Math.max(1, exercise.target.sets ?? 1);
+                    const thumb = guideByExerciseId.get(exercise.id)?.images[0];
 
                     return (
                       <div
@@ -2114,112 +2132,63 @@ export function WorkoutPanel({
                           aria-pressed={completed}
                           onClick={() => toggleComplete(exercise.id)}
                         >
-                          {completed ? <Check aria-hidden="true" /> : <Circle aria-hidden="true" />}
+                          {completed ? <Check aria-hidden="true" /> : skipped ? <Ban aria-hidden="true" /> : <Circle aria-hidden="true" />}
                         </button>
+                        <ExerciseVisualButton name={exercise.name} image={thumb} onOpen={() => openSheet(exercise.id)} />
                         <div className="exercise-copy">
-                          {editingExerciseId === exercise.id ? (
-                            <div className="exercise-name-editor">
-                              <label>
-                                <span>Exercise name</span>
-                                <input
-                                  value={exerciseNameDraft}
-                                  autoFocus
-                                  maxLength={80}
-                                  onChange={(event) => setExerciseNameDraft(event.target.value)}
-                                  onKeyDown={(event) => {
-                                    if (event.key === 'Escape') {
-                                      setEditingExerciseId(null);
-                                      setExerciseNameDraft('');
-                                    }
-                                  }}
-                                />
-                              </label>
-                              <div className="exercise-name-actions">
-                                <button
-                                  className="icon-text-button primary compact"
-                                  type="button"
-                                  disabled={!exerciseNameDraft.trim()}
-                                  onClick={() => saveExerciseName(exercise.id, 'date')}
-                                >
-                                  <Check aria-hidden="true" />
-                                  <span>This day</span>
-                                </button>
-                                {canRenameTemplate(exercise.id) && (
+                          <div className="exercise-title-row">
+                            <span className="exercise-name-line">
+                              <span className="exercise-name-heading">
+                                <strong>{exercise.name}</strong>
+                                {exercise.extra ? <ExtraChip /> : null}
+                                {hasLocalPr && !checklistMode && (
+                                  <span className="pr-chip" data-tip="Best single set yet (pounds x reps)">
+                                    <Trophy aria-hidden="true" /> PR
+                                  </span>
+                                )}
+                              </span>
+                              <span className="exercise-name-controls">
+                                {!checklistMode && !reorderMode && (
                                   <button
-                                    className="icon-text-button compact"
+                                    className="exercise-collapse-button"
                                     type="button"
-                                    disabled={!exerciseNameDraft.trim()}
-                                    onClick={() => saveExerciseName(exercise.id, 'template')}
+                                    aria-label={`${collapsed ? 'Expand' : 'Minimize'} ${exercise.name}`}
+                                    aria-expanded={!collapsed}
+                                    onClick={() =>
+                                      setCollapsedExerciseIds((current) =>
+                                        collapsed
+                                          ? current.filter((id) => id !== exercise.id)
+                                          : uniqueList([...current, exercise.id]),
+                                      )
+                                    }
                                   >
-                                    <CalendarDays aria-hidden="true" />
-                                    <span>This + future {getSessionForDate(dateKey)}s</span>
+                                    {collapsed ? <ChevronRight aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+                                    <span>{collapsed ? 'Expand' : 'Minimize'}</span>
                                   </button>
                                 )}
+                              </span>
+                            </span>
+                          </div>
+                          {!checklistMode && (
+                            <div className="exercise-meta-line">
+                              <span className="target-summary">{getExerciseTargetSummary(exercise)}</span>
+                              {!isStretch && (
+                                <span className="set-dots" aria-label={`${doneSets} of ${targetSets} sets logged`}>
+                                  {Array.from({ length: Math.max(targetSets, doneSets) }, (_, index) => (
+                                    <i key={index} className={index < doneSets ? 'on' : ''} />
+                                  ))}
+                                </span>
+                              )}
+                              {lastSummary && (
                                 <button
-                                  className="icon-only-button small"
                                   type="button"
-                                  aria-label="Cancel rename"
-                                  onClick={() => {
-                                    setEditingExerciseId(null);
-                                    setExerciseNameDraft('');
-                                  }}
+                                  className="last-chip"
+                                  data-tip={`Last time · ${previous ? formatShortDate(previous.dateKey) : ''}`}
+                                  onClick={() => openSheet(exercise.id)}
                                 >
-                                  <X aria-hidden="true" />
+                                  <History aria-hidden="true" />
+                                  {lastSummary}
                                 </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="exercise-title-row">
-                              <div>
-                                <span className="exercise-name-line">
-                                  <span className="exercise-name-heading">
-                                    <strong>{exercise.name}</strong>
-                                    {exercise.extra ? <ExtraChip /> : null}
-                                  </span>
-                                  <span className="exercise-name-controls">
-                                    <button
-                                      className="rename-exercise-button"
-                                      type="button"
-                                      aria-label={`Rename ${exercise.name}`}
-                                      onClick={() => beginRenameExercise(exercise)}
-                                    >
-                                      <Pencil aria-hidden="true" />
-                                    </button>
-                                    {!checklistMode && (
-                                    <button
-                                      className="exercise-collapse-button"
-                                      type="button"
-                                      aria-label={`${collapsed ? 'Expand' : 'Minimize'} ${exercise.name}`}
-                                      aria-expanded={!collapsed}
-                                      onClick={() =>
-                                        setCollapsedExerciseIds((current) =>
-                                          collapsed
-                                            ? current.filter((id) => id !== exercise.id)
-                                            : uniqueList([...current, exercise.id]),
-                                        )
-                                      }
-                                    >
-                                      {collapsed ? <ChevronRight aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
-                                      <span>{collapsed ? 'Expand' : 'Minimize'}</span>
-                                    </button>
-                                    )}
-                                    <ExerciseVisualButton name={exercise.name} onOpen={onOpenExerciseGuide} />
-                                  </span>
-                                </span>
-                                {!collapsed && !checklistMode && (
-                                  <>
-                                    <span className="target-summary">
-                                      <Gauge aria-hidden="true" />
-                                      {getExerciseTargetSummary(exercise)}
-                                    </span>
-                                    {lastSummary && <small>Last time: {lastSummary}</small>}
-                                  </>
-                                )}
-                              </div>
-                              {!collapsed && !checklistMode && hasLocalPr && (
-                                <span className="pr-chip" title="Best single-set load × reps">
-                                  Set PR
-                                </span>
                               )}
                             </div>
                           )}
@@ -2231,53 +2200,44 @@ export function WorkoutPanel({
                                   <span>Use last sets</span>
                                 </button>
                               )}
-                              {currentSummary && <div className="current-set-summary">{currentSummary}</div>}
                               <div className="set-stack">
                                   {detail.sets.map((set, setIndex) => (
                                     <div
                                       key={set.id}
-                                      className={`set-row ${isStretch ? 'stretch-row' : ''} ${set.weightMode === 'pounds' ? 'with-pounds' : ''} ${
-                                        detail.sets.length > 1 ? 'can-remove' : ''
-                                      }`}
+                                      className={`set-row ${isStretch ? 'stretch-row' : ''} ${isSetFilled(set) ? 'filled' : ''}`}
                                     >
-                                      <span className="set-index">{isStretch ? `Round ${setIndex + 1}` : `Set ${setIndex + 1}`}</span>
+                                      <span className="set-index">{setIndex + 1}</span>
                                       {!isStretch && (
-                                        <label>
-                                          <span>Weight</span>
-                                          <select
-                                            value={set.weightMode}
-                                            onChange={(event) =>
-                                              updateExerciseSet(exercise.id, set.id, {
-                                                weightMode: event.target.value as WeightMode,
-                                              })
-                                            }
-                                          >
-                                            <option value="bodyweight">Body weight</option>
-                                            <option value="pounds">Pounds</option>
-                                          </select>
-                                        </label>
-                                      )}
-                                      {!isStretch && set.weightMode === 'pounds' && (
-                                        <label>
-                                          <span>Pounds</span>
+                                        <label className="set-field">
+                                          <span>lb</span>
                                           <input
                                             type="number"
                                             min="0"
                                             step="0.5"
                                             inputMode="decimal"
-                                            value={set.pounds}
-                                            onChange={(event) => updateExerciseSet(exercise.id, set.id, { pounds: event.target.value })}
+                                            placeholder="BW"
+                                            aria-label={`Set ${setIndex + 1} pounds, blank for body weight`}
+                                            value={set.weightMode === 'pounds' ? set.pounds : ''}
+                                            onChange={(event) => {
+                                              const pounds = event.target.value;
+                                              updateExerciseSet(exercise.id, set.id, {
+                                                pounds,
+                                                weightMode: pounds.trim() ? 'pounds' : 'bodyweight',
+                                              });
+                                            }}
                                           />
                                         </label>
                                       )}
-                                      <label>
-                                        <span>{isStretch ? 'Hold (sec)' : 'Reps'}</span>
+                                      <label className="set-field">
+                                        <span>{isStretch ? 'sec' : 'reps'}</span>
                                         <input
                                           type="number"
                                           min="0"
                                           max="1000"
                                           step="1"
                                           inputMode="numeric"
+                                          placeholder={isStretch ? 'Hold' : (exercise.target.repMax ? String(exercise.target.repMax) : '')}
+                                          aria-label={`${isStretch ? 'Round' : 'Set'} ${setIndex + 1} ${isStretch ? 'hold seconds' : 'reps'}`}
                                           value={isStretch ? (set.holdSeconds ?? set.reps) : set.reps}
                                           onChange={(event) => updateExerciseSet(
                                             exercise.id,
@@ -2288,7 +2248,7 @@ export function WorkoutPanel({
                                           )}
                                         />
                                       </label>
-                                      {detail.sets.length > 1 && (
+                                      {detail.sets.length > 1 ? (
                                         <button
                                           className="set-remove-button"
                                           type="button"
@@ -2297,31 +2257,22 @@ export function WorkoutPanel({
                                         >
                                           <X aria-hidden="true" />
                                         </button>
-                                      )}
+                                      ) : <span className="set-remove-spacer" />}
                                     </div>
                                   ))}
                                   <button
-                                    className="icon-text-button compact set-add-button"
+                                    className="set-add-button"
                                     type="button"
                                     onClick={() => addExerciseSet(exercise.id)}
                                   >
                                     <Plus aria-hidden="true" />
-                                    <span>{isStretch ? 'Add Round' : 'Add Set'}</span>
+                                    <span>{isStretch ? 'Add round' : 'Add set'}</span>
                                   </button>
                                 </div>
                               {detail.legacyNote && <small className="legacy-detail">Previous detail: {detail.legacyNote}</small>}
                             </>
                           )}
                         </div>
-                        <button
-                          className={`skip-button ${skipped ? 'active' : ''}`}
-                          type="button"
-                          aria-label={`${skipped ? 'Unskip' : 'Skip'}: ${exercise.name}`}
-                          aria-pressed={skipped}
-                          onClick={() => toggleSkip(exercise.id)}
-                        >
-                          <Ban aria-hidden="true" />
-                        </button>
                       </div>
                     );
                   })}
@@ -2332,193 +2283,176 @@ export function WorkoutPanel({
           );
         })}
       </div>
+    </div>
+  );
 
-      <div className={`session-notes-panel ${notesOpen ? 'open' : ''}`}>
-        <button
-          className="mobile-panel-toggle"
-          type="button"
-          aria-expanded={notesOpen}
-          onClick={() => setNotesOpen((current) => !current)}
-        >
-          <BookOpen aria-hidden="true" />
-          <span>Session notes</span>
-          <ChevronDown aria-hidden="true" />
-        </button>
-        <div className="notes-grid">
-          <label>
-            <span>Notes</span>
-            <textarea
-              value={log.notes}
-              onChange={(event) =>
-                onUpdate((current) =>
-                  touchLog({
-                    ...current,
-                    notes: event.target.value,
-                  }),
-                )
-              }
-            />
-          </label>
-          {!checklistMode && (
-          <label>
-            <span>PR Notes</span>
-            <textarea
-              value={log.prNote}
-              onChange={(event) =>
-                onUpdate((current) =>
-                  touchLog({
-                    ...current,
-                    prNote: event.target.value,
-                  }),
-                )
-              }
-            />
-          </label>
-          )}
-        </div>
+  const notesBlock = (
+    <div className="notes-card">
+      <div className="block-title">
+        <BookOpen aria-hidden="true" />
+        <h3>Notes</h3>
       </div>
-      <div className="session-finish-bar">
-        <div>
-          <strong>{progress.completed}/{progress.total}</strong>
-          {!checklistMode && (
-          <span>
-            {loggedSets} sets · {sessionVolume.toLocaleString()} lb
-            {log.startedAt ? ` · ${formatDuration(sessionDurationSeconds)}` : ''}
-          </span>
-          )}
-        </div>
-        {!checklistMode && !log.startedAt && !log.finishedAt && !sessionLogged && (
-          <button
-            className="icon-text-button primary"
-            type="button"
-            onClick={startSession}
-            disabled={exercises.length === 0}
-          >
-            <Play aria-hidden="true" />
-            <span>Start</span>
-          </button>
+      <div className="notes-grid">
+        <label>
+          <span>Session</span>
+          <textarea
+            rows={2}
+            value={log.notes}
+            placeholder="How did it feel?"
+            onChange={(event) => onUpdate((current) => touchLog({ ...current, notes: event.target.value }))}
+          />
+        </label>
+        {!checklistMode && (
+          <label>
+            <span>PRs</span>
+            <textarea
+              rows={2}
+              value={log.prNote}
+              placeholder="New best? Write it here."
+              onChange={(event) => onUpdate((current) => touchLog({ ...current, prNote: event.target.value }))}
+            />
+          </label>
         )}
-        {!checklistMode && sessionActive && (
+      </div>
+    </div>
+  );
+
+  const recentBlock = (
+    <div className="recent-card">
+      <div className="block-title">
+        <ClipboardList aria-hidden="true" />
+        <h3>Recent days</h3>
+      </div>
+      {recentEntries.length > 0 ? (
+        <div className="recent-list">
+          {recentEntries.map((entry) => {
+            const entryExercises = getExercises(entry.date);
+            const entryProgress = getProgressMeta(entryExercises, entry);
+            const credit = trainingCreditForLog(entry);
+            return (
+              <button
+                key={entry.date}
+                type="button"
+                className={`recent-entry ${entry.date === dateKey ? 'selected' : ''}`}
+                onClick={() => onSelectDate?.(entry.date)}
+                data-tip={entry.daySkipped ? 'Skipped' : `${getLogSetCount(entry)} sets · ${credit.volume.toLocaleString()} lb`}
+              >
+                <MiniRing percent={entry.daySkipped ? 0 : entryProgress.percent} />
+                <span>
+                  <strong>{formatShortDate(entry.date)}</strong>
+                  <small>{getSessionForDate(entry.date)}</small>
+                </span>
+                <span className="recent-count">{entryProgress.completed}/{entryProgress.total}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="empty-note">Your logged days show up here.</p>
+      )}
+    </div>
+  );
+
+  const blocks: Partial<Record<BlockId, ReactNode>> = {
+    session: sessionBlock,
+    cycle: cycleBlock,
+    exercises: exercisesBlock,
+    notes: notesBlock,
+    recent: recentBlock,
+    ...(timerBlock ? { timer: timerBlock } : {}),
+  };
+
+  const menuItems: Array<{ label: string; icon: IconType; onSelect: () => void; disabled?: boolean; danger?: boolean; hidden?: boolean }> = [
+    { label: 'Load last workout', icon: RotateCcw, onSelect: usePreviousWorkout, disabled: !hasPreviousWorkout, hidden: checklistMode },
+    { label: 'Complete all', icon: Check, onSelect: completeAll, disabled: exercises.length === 0 },
+    { label: 'Pair a superset', icon: Link2, onSelect: () => setSupersetToolsOpen(true), disabled: unpairedExercises.length < 2 },
+    { label: 'Reorder exercises', icon: GripVertical, onSelect: () => setReorderMode(true), disabled: groups.length < 2 },
+    {
+      label: checklistMode ? 'Switch to full log' : 'Switch to checklist',
+      icon: ListChecks,
+      onSelect: () => onToggleView?.(),
+      hidden: !onToggleView,
+    },
+    { label: 'Skip this day', icon: Ban, onSelect: skipDay, hidden: log.daySkipped },
+    { label: 'Clear this day', icon: X, onSelect: onClear, disabled: !hasSavedLog, danger: true },
+  ];
+
+  return (
+    <section
+      className={`workout-stage ${reorderMode ? 'reorder-mode' : ''} ${checklistMode ? 'checklist-mode' : ''}`}
+      aria-label={`${formatDateLabel(dateKey)} workout`}
+    >
+      <BlockBoard layout={layout} editing={editingLayout} onChange={onLayoutChange} blocks={blocks} />
+
+      {sessionActive && !checklistMode && !editingLayout && (
+        <div className="session-finish-bar">
+          <div>
+            <strong>{progress.completed}/{progress.total}</strong>
+            <span>
+              {formatDuration(sessionDurationSeconds)}
+              {restSeconds > 0 ? ` · rest ${formatDuration(restSeconds)}` : ''}
+            </span>
+          </div>
           <button
             className="icon-text-button primary"
             type="button"
             onClick={finishSession}
             disabled={!canFinish}
-            title={!canFinish ? 'Log at least one exercise before finishing' : undefined}
           >
             <Square aria-hidden="true" />
             <span>Finish</span>
           </button>
-        )}
-        {!checklistMode && sessionFinished && (
-          <button className="icon-text-button" type="button" onClick={reopenSession}>
-            <Play aria-hidden="true" />
-            <span>Reopen</span>
-          </button>
-        )}
-      </div>
-    </section>
-  );
-}
-function WeekView({
-  logs,
-  todayKey,
-  selectedDate,
-  getExercises,
-  setSelectedDate,
-  openLogbook,
-}: {
-  logs: LogsByDate;
-  todayKey: string;
-  selectedDate: string;
-  getExercises: GetExercisesForDate;
-  setSelectedDate: (dateKey: string) => void;
-  openLogbook: (dateKey: string) => void;
-}) {
-  const weekStart = startOfWeek(parseDateKey(selectedDate));
-  const days = WEEK_DAYS.map((day, index) => {
-    const date = addDays(weekStart, index);
-    const dateKey = toDateKey(date);
-    const log = normalizeLog(dateKey, logs[dateKey]);
-    const exercises = getExercises(dateKey);
-    const progress = getProgressMeta(exercises, log);
-    const status = getDayStatus(dateKey, log, todayKey, exercises);
-    return { day, dateKey, exercises, progress, status };
-  });
-
-  return (
-    <div className="view-stack">
-      <section className="topline">
-        <div>
-          <p className="eyebrow">Week</p>
-          <h1>
-            {formatShortDate(days[0].dateKey)} - {formatShortDate(days[6].dateKey)}
-          </h1>
         </div>
-        <div className="date-pager">
-          <button
-            className="icon-only-button"
-            type="button"
-            aria-label="Previous week"
-            onClick={() => setSelectedDate(toDateKey(addDays(weekStart, -7)))}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </button>
-          <button className="icon-text-button" type="button" onClick={() => setSelectedDate(todayKey)}>
-            <Target aria-hidden="true" />
-            <span>Today</span>
-          </button>
-          <button
-            className="icon-only-button"
-            type="button"
-            aria-label="Next week"
-            onClick={() => setSelectedDate(toDateKey(addDays(weekStart, 7)))}
-          >
-            <ChevronRight aria-hidden="true" />
-          </button>
-        </div>
-      </section>
+      )}
 
-      <div className="week-grid">
-        {days.map(({ day, dateKey, exercises, progress, status }) => (
-          <article key={dateKey} className={`week-day ${status}`}>
-            <div className="week-day-head">
-              <div>
-                <span>{day}</span>
-                <strong>{formatShortDate(dateKey)}</strong>
-                <small>{getSessionForDate(dateKey)}</small>
-              </div>
-              <StatusPill status={status} />
-            </div>
-            <div className="thin-progress">
-              <span style={{ width: `${progress.percent}%` }} />
-            </div>
-            <p>
-              {progress.completed}/{progress.total} complete
-            </p>
-            <ul>
-              {exercises.map((exercise) => (
-                <li key={exercise.id}>
-                  <span className="week-exercise-name">
-                    {exercise.name}
-                    {exercise.extra ? <ExtraChip /> : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
+      {menuOpen && (
+        <ActionSheet title={`${getSessionForDate(dateKey)} · ${formatShortDate(dateKey)}`} onClose={() => setMenuOpen(false)}>
+          {menuItems.filter((item) => !item.hidden).map((item) => (
             <button
-              className="icon-text-button compact"
+              key={item.label}
               type="button"
-              aria-label={`Open ${formatDateLabel(dateKey)}`}
-              onClick={() => openLogbook(dateKey)}
+              className={`action-sheet-item ${item.danger ? 'danger' : ''}`}
+              disabled={item.disabled}
+              onClick={() => {
+                setMenuOpen(false);
+                item.onSelect();
+              }}
             >
-              <ClipboardList aria-hidden="true" />
-              <span>Open</span>
+              <item.icon aria-hidden="true" />
+              <span>{item.label}</span>
             </button>
-          </article>
-        ))}
-      </div>
-    </div>
+          ))}
+        </ActionSheet>
+      )}
+
+      {sheetExercise && (
+        <ExerciseGuideDialog
+          guide={guideByExerciseId.get(sheetExercise.id) ?? resolvePersonalExerciseGuide(sheetExercise.name, library, kindLabel(sheetExercise))}
+          saved
+          onClose={closeSheet}
+          lead={
+            <ExerciseSheetLead
+              exercise={sheetExercise}
+              dateKey={dateKey}
+              logs={logs}
+              getExercises={getExercises}
+              completed={log.completed.includes(sheetExercise.id)}
+              skipped={log.skipped.includes(sheetExercise.id)}
+              canRenameTemplate={canRenameTemplate(sheetExercise.id)}
+              onToggleComplete={() => toggleComplete(sheetExercise.id)}
+              onToggleSkip={() => toggleSkip(sheetExercise.id)}
+              onRename={(name, scope) => {
+                onRename(sheetExercise.id, name, scope);
+              }}
+              onSelectDate={onSelectDate ? (nextDate) => {
+                closeSheet();
+                onSelectDate(nextDate);
+              } : undefined}
+            />
+          }
+        />
+      )}
+    </section>
   );
 }
 
@@ -2537,7 +2471,9 @@ function CalendarView({
   setSelectedDate: (dateKey: string) => void;
   openLogbook: (dateKey: string) => void;
 }) {
-  const monthDate = parseDateKey(selectedDate);
+  // Browsing months here must not move the day the logbook is showing.
+  const [monthKey, setMonthKey] = useState(() => toDateKey(startOfMonth(parseDateKey(selectedDate))));
+  const monthDate = parseDateKey(monthKey);
   const monthStart = startOfMonth(monthDate);
   const monthEnd = endOfMonth(monthDate);
   const gridStart = startOfWeek(monthStart);
@@ -2559,7 +2495,6 @@ function CalendarView({
     <div className="view-stack">
       <section className="topline">
         <div>
-          <p className="eyebrow">Calendar</p>
           <h1>{formatMonth(monthDate)}</h1>
         </div>
         <div className="date-pager">
@@ -2567,7 +2502,7 @@ function CalendarView({
             className="icon-only-button"
             type="button"
             aria-label="Previous month"
-            onClick={() => setSelectedDate(toDateKey(new Date(monthDate.getFullYear(), monthDate.getMonth() - 1, 1)))}
+            onClick={() => setMonthKey(toDateKey(new Date(monthDate.getFullYear(), monthDate.getMonth() - 1, 1)))}
           >
             <ChevronLeft aria-hidden="true" />
           </button>
@@ -2579,7 +2514,7 @@ function CalendarView({
             className="icon-only-button"
             type="button"
             aria-label="Next month"
-            onClick={() => setSelectedDate(toDateKey(new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 1)))}
+            onClick={() => setMonthKey(toDateKey(new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 1)))}
           >
             <ChevronRight aria-hidden="true" />
           </button>
@@ -2596,8 +2531,9 @@ function CalendarView({
           <button
             key={dateKey}
             type="button"
-            className={`calendar-cell ${status} ${inMonth ? '' : 'muted'} ${dateKey === todayKey ? 'today' : ''}`}
+            className={`calendar-cell ${status} ${inMonth ? '' : 'muted'} ${dateKey === todayKey ? 'today' : ''} ${dateKey === selectedDate ? 'selected' : ''}`}
             aria-label={`${formatDateLabel(dateKey)}, ${getSessionForDate(dateKey)}, ${STATUS_LABELS[status]}, ${progress.completed} of ${progress.total} complete`}
+            data-tip={`${getSessionForDate(dateKey)} · ${progress.completed}/${progress.total}`}
             onClick={() => openLogbook(dateKey)}
           >
             <span>{date.getDate()}</span>
@@ -2631,52 +2567,107 @@ function MilestonesView({
   preferences,
   todayKey,
   getExercises,
+  openLogbook,
 }: {
   logs: LogsByDate;
   preferences: Preferences;
   todayKey: string;
   getExercises: GetExercisesForDate;
+  openLogbook: (dateKey: string) => void;
 }) {
   const stats = buildTrainingStats(logs, todayKey, getExercises);
   const maxVolume = Math.max(1, ...stats.weeklyTrend.map((entry) => entry.volume));
+  const weeks = heatmapWeeks(todayKey, 16);
+  const dayVolume = new Map<string, number>();
+  const dayDone = new Set<string>();
+  Object.values(logs).forEach((entry) => {
+    if (entry.daySkipped) return;
+    const volume = getLogVolume(entry);
+    if (volume > 0) dayVolume.set(entry.date, volume);
+    if (hasTrainingActivity(entry)) dayDone.add(entry.date);
+  });
+  const maxDayVolume = Math.max(1, ...dayVolume.values());
+  const heatLevel = (dateKey: string) => {
+    const volume = dayVolume.get(dateKey) ?? 0;
+    if (volume > 0) return Math.min(4, 1 + Math.floor((volume / maxDayVolume) * 3.99));
+    return dayDone.has(dateKey) ? 1 : 0;
+  };
+  const records = buildPersonalRecords(logs, getExercises).slice(0, 8);
+  const weekPercent = Math.round((stats.weekSessions / Math.max(1, preferences.weeklySessionGoal)) * 100);
 
   return (
-    <div className="view-stack">
-      <section className="topline">
-        <div>
-          <p className="eyebrow">Progress</p>
-          <h1>Training signal</h1>
+    <div className="view-stack progress-view">
+      <section className="progress-hero">
+        <ProgressRing percent={weekPercent} size={104} label={`${stats.weekSessions} of ${preferences.weeklySessionGoal} sessions this week`}>
+          <strong>{stats.weekSessions}<small>/{preferences.weeklySessionGoal}</small></strong>
+          <span>this week</span>
+        </ProgressRing>
+        <div className="progress-hero-stats">
+          <span data-tip="Days in a row with training">
+            <Flame aria-hidden="true" /> <b>{stats.streak}</b> day streak
+          </span>
+          <span data-tip="Pounds x reps over the last 28 days">
+            <Activity aria-hidden="true" /> <b>{stats.totalVolume.toLocaleString()}</b> lb in 28 days
+          </span>
+          <span data-tip="Finished sessions, all time">
+            <Check aria-hidden="true" /> <b>{stats.completedSessions}</b> sessions done
+          </span>
+          <span data-tip="Days with stretching logged">
+            <Medal aria-hidden="true" /> <b>{stats.stretchDays}</b> stretch days
+          </span>
         </div>
       </section>
 
-      <div className="metrics-grid">
-        <MetricTile icon={Flame} label="Current streak" value={`${stats.streak} days`} accent="var(--coral)" />
-        <MetricTile
-          icon={Target}
-          label="This week"
-          value={`${stats.weekSessions}/${preferences.weeklySessionGoal}`}
-          accent="var(--violet)"
-        />
-        <MetricTile icon={Check} label="Completed sessions" value={`${stats.completedSessions}`} accent="var(--green)" />
-        <MetricTile icon={Medal} label="Stretch days" value={`${stats.stretchDays}`} accent="var(--violet)" />
-        <MetricTile icon={Activity} label="28 day volume" value={`${stats.totalVolume.toLocaleString()}`} accent="var(--coral)" />
-        <MetricTile icon={Target} label="28 day reps" value={`${stats.totalReps}`} accent="var(--text-muted)" />
-      </div>
+      <section className="timeline-section heatmap-section">
+        <div className="section-title">
+          <CalendarRange aria-hidden="true" />
+          <h3>Last 16 weeks</h3>
+        </div>
+        <div className="heatmap" role="group" aria-label="Training days, last 16 weeks">
+          {weeks.map((week) => (
+            <div key={week[0]} className="heatmap-week">
+              {week.map((dateKey) => {
+                const level = heatLevel(dateKey);
+                const future = dateKey > todayKey;
+                return (
+                  <button
+                    key={dateKey}
+                    type="button"
+                    className={`heat-cell level-${level} ${future ? 'future' : ''} ${dateKey === todayKey ? 'today' : ''}`}
+                    disabled={future}
+                    aria-label={`${formatDateLabel(dateKey)}${dayVolume.get(dateKey) ? `, ${dayVolume.get(dateKey)?.toLocaleString()} lb` : level ? ', trained' : ''}`}
+                    data-tip={`${formatShortDate(dateKey)}${dayVolume.get(dateKey) ? ` · ${dayVolume.get(dateKey)?.toLocaleString()} lb` : level ? ' · trained' : ''}`}
+                    onClick={() => openLogbook(dateKey)}
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        <div className="heatmap-legend" aria-hidden="true">
+          <span>Less</span>
+          {[0, 1, 2, 3, 4].map((level) => <i key={level} className={`heat-cell level-${level}`} />)}
+          <span>More</span>
+        </div>
+      </section>
 
       <section className="timeline-section progress-section">
         <div className="section-title">
-          <Activity aria-hidden="true" />
-          <h3>Weekly Load</h3>
+          <TrendingUp aria-hidden="true" />
+          <h3>Weekly load</h3>
         </div>
-        <div className="progress-trend-list">
+        <div className="load-bars" role="list">
           {stats.weeklyTrend.map((entry) => (
-            <article key={entry.dateKey} className="progress-trend-row">
-              <span>{formatShortDate(entry.dateKey)}</span>
-              <div className="thin-progress">
-                <span style={{ width: `${Math.max(2, Math.round((entry.volume / maxVolume) * 100))}%` }} />
-              </div>
-              <strong>{entry.volume.toLocaleString()} lb</strong>
-            </article>
+            <div
+              key={entry.dateKey}
+              role="listitem"
+              className="load-bar"
+              data-tip={`Week of ${formatShortDate(entry.dateKey)} · ${entry.volume.toLocaleString()} lb`}
+              aria-label={`Week of ${formatShortDate(entry.dateKey)}, ${entry.volume.toLocaleString()} pounds`}
+            >
+              <span style={{ height: `${Math.max(3, Math.round((entry.volume / maxVolume) * 100))}%` }} />
+              <small>{formatShortDate(entry.dateKey).replace(/^\w+,?\s*/, '')}</small>
+            </div>
           ))}
         </div>
       </section>
@@ -2684,25 +2675,60 @@ function MilestonesView({
       <section className="timeline-section">
         <div className="section-title">
           <Trophy aria-hidden="true" />
-          <h3>PR Notes</h3>
+          <h3>Best sets</h3>
         </div>
-        {stats.prNotes.length > 0 ? (
-          <div className="pr-list">
-            {stats.prNotes
-              .slice(0, 8)
-              .map((entry) => (
-                <article key={`${entry.dateKey}-${entry.note}`} className="pr-entry">
-                  <span>{formatDateLabel(entry.dateKey)}</span>
-                  <p>{entry.note}</p>
-                </article>
-              ))}
+        {records.length > 0 ? (
+          <div className="pr-board">
+            {records.map((record) => (
+              <button key={record.name} type="button" className="pr-row" onClick={() => openLogbook(record.dateKey)}>
+                <Trophy aria-hidden="true" />
+                <span>
+                  <strong>{record.name}</strong>
+                  <small>{formatShortDate(record.dateKey)} · {record.sessions} {record.sessions === 1 ? 'day' : 'days'} logged</small>
+                </span>
+                <b>{record.topSet.pounds}×{record.topSet.reps}</b>
+              </button>
+            ))}
           </div>
         ) : (
-          <p className="empty-note">No PR notes yet.</p>
+          <p className="empty-note">Log a weighted set and your best ones show up here.</p>
+        )}
+        {stats.prNotes.length > 0 && (
+          <div className="pr-list">
+            {stats.prNotes.slice(0, 6).map((entry) => (
+              <article key={`${entry.dateKey}-${entry.note}`} className="pr-entry">
+                <span>{formatShortDate(entry.dateKey)}</span>
+                <p>{entry.note}</p>
+              </article>
+            ))}
+          </div>
         )}
       </section>
     </div>
   );
+}
+
+/** Loads the exercise picture library in the background: small stretch set first, then strength. */
+function useExerciseLibrary(): FreeExerciseRecord[] {
+  const [library, setLibrary] = useState<FreeExerciseRecord[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    loadStretchExerciseLibrary()
+      .then((stretch) => {
+        if (cancelled) return;
+        setLibrary(stretch);
+        return loadStrengthExerciseLibrary().then((strength) => {
+          if (cancelled) return;
+          const seen = new Set(stretch.map((record) => record.id));
+          setLibrary([...stretch, ...strength.filter((record) => !seen.has(record.id))]);
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return library;
 }
 
 function LogbookView({
@@ -2718,7 +2744,6 @@ function LogbookView({
   canRenameTemplate,
   updateLog,
   clearLog,
-  onOpenExerciseGuide,
 }: {
   logs: LogsByDate;
   preferences: Preferences;
@@ -2732,123 +2757,133 @@ function LogbookView({
   canRenameTemplate: CanRenameTemplateForDate;
   updateLog: (dateKey: string, updater: (log: WorkoutLog) => WorkoutLog) => void;
   clearLog: (dateKey: string) => void;
-  onOpenExerciseGuide: (name: string) => void;
 }) {
-  const recentEntries = Object.values(logs)
-    .filter((log) => hasTrainingActivity(log) || hasPlanActivity(log))
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 10);
+  const [layout, setLayout] = useState<BoardLayout>(() => loadLayout());
+  const [editingLayout, setEditingLayout] = useState(false);
+  const library = useExerciseLibrary();
+  const dateInputRef = useRef<HTMLInputElement>(null);
+  const isToday = selectedDate === todayKey;
+
+  const changeLayout = (next: BoardLayout) => {
+    setLayout(next);
+    saveLayout(next);
+  };
+
+  const openDatePicker = () => {
+    const input = dateInputRef.current;
+    if (!input) return;
+    try {
+      (input as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+    } catch {
+      input.focus();
+    }
+  };
 
   return (
     <div className="logbook-layout">
-      <div className="view-stack">
-        <section className="topline">
-          <div>
-            <p className="eyebrow">Logbook · {getSessionForDate(selectedDate)}</p>
+      <section className="logbook-head">
+        <button
+          className="icon-only-button"
+          type="button"
+          aria-label="Previous day"
+          onClick={() => setSelectedDate(toDateKey(addDays(parseDateKey(selectedDate), -1)))}
+        >
+          <ChevronLeft aria-hidden="true" />
+        </button>
+        <div className="logbook-date">
+          <button type="button" className="logbook-date-button" onClick={openDatePicker} aria-label="Pick a date">
+            <span className="eyebrow">{isToday ? 'Today' : formatRelativeDay(selectedDate, todayKey)}</span>
             <h1>{formatDateLabel(selectedDate)}</h1>
-          </div>
-          <div className="logbook-controls">
-            <div className="exercise-family-filters" role="group" aria-label="Logbook view">
-              <button
-                type="button"
-                className={preferences.logbookView === 'log' ? 'active' : ''}
-                aria-pressed={preferences.logbookView === 'log'}
-                onClick={() => setPreferences((current) => ({ ...current, logbookView: 'log' }))}
-              >
-                Log
-              </button>
-              <button
-                type="button"
-                className={preferences.logbookView === 'checklist' ? 'active' : ''}
-                aria-pressed={preferences.logbookView === 'checklist'}
-                onClick={() => setPreferences((current) => ({ ...current, logbookView: 'checklist' }))}
-              >
-                Checklist
-              </button>
-            </div>
-            <div className="date-pager">
-            <button
-              className="icon-only-button"
-              type="button"
-              aria-label="Previous day"
-              onClick={() => setSelectedDate(toDateKey(addDays(parseDateKey(selectedDate), -1)))}
-            >
-              <ChevronLeft aria-hidden="true" />
-            </button>
-            <input
-              className="date-input"
-              type="date"
-              value={selectedDate}
-              aria-label="Workout log date"
-              onChange={(event) => {
-                if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) {
-                  setSelectedDate(event.target.value);
-                }
-              }}
-            />
-            <button
-              className="icon-only-button"
-              type="button"
-              aria-label="Next day"
-              onClick={() => setSelectedDate(toDateKey(addDays(parseDateKey(selectedDate), 1)))}
-            >
-              <ChevronRight aria-hidden="true" />
-            </button>
+          </button>
+          <input
+            ref={dateInputRef}
+            className="date-input logbook-date-input"
+            type="date"
+            value={selectedDate}
+            aria-label="Workout log date"
+            tabIndex={-1}
+            onChange={(event) => {
+              if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) {
+                setSelectedDate(event.target.value);
+              }
+            }}
+          />
+        </div>
+        <button
+          className="icon-only-button"
+          type="button"
+          aria-label="Next day"
+          onClick={() => setSelectedDate(toDateKey(addDays(parseDateKey(selectedDate), 1)))}
+        >
+          <ChevronRight aria-hidden="true" />
+        </button>
+        <div className="logbook-head-tools">
+          {!isToday && (
             <button className="icon-text-button compact" type="button" onClick={() => setSelectedDate(todayKey)}>
               <Target aria-hidden="true" />
               <span>Today</span>
             </button>
-          </div>
-          </div>
-        </section>
-
-        <WorkoutPanel
-          dateKey={selectedDate}
-          exercises={getExercises(selectedDate)}
-          log={normalizeLog(selectedDate, logs[selectedDate])}
-          logs={logs}
-          preferences={preferences}
-          todayKey={todayKey}
-          getExercises={getExercises}
-          onReorder={(exerciseIds) => updateExerciseOrder(selectedDate, exerciseIds)}
-          onRename={(exerciseId, name, scope) => renameExercise(selectedDate, exerciseId, name, scope)}
-          canRenameTemplate={(exerciseId) => canRenameTemplate(selectedDate, exerciseId)}
-          onUpdate={(updater) => updateLog(selectedDate, updater)}
-          onClear={() => clearLog(selectedDate)}
-          onOpenExerciseGuide={onOpenExerciseGuide}
-        />
-      </div>
-
-      <aside className="recent-panel">
-        <div className="section-title">
-          <ClipboardList aria-hidden="true" />
-          <h3>Recent</h3>
+          )}
+          <button
+            className={`icon-only-button ${editingLayout ? 'active' : ''}`}
+            type="button"
+            aria-label={editingLayout ? 'Done arranging' : 'Arrange blocks'}
+            aria-pressed={editingLayout}
+            data-tip="Arrange blocks"
+            onClick={() => setEditingLayout((value) => !value)}
+          >
+            {editingLayout ? <Check aria-hidden="true" /> : <LayoutGrid aria-hidden="true" />}
+          </button>
         </div>
-        {recentEntries.length > 0 ? (
-          recentEntries.map((entry) => {
-            const exercises = getExercises(entry.date);
-            const progress = getProgressMeta(exercises, entry);
-            const credit = trainingCreditForLog(entry);
-            const sets = entry.daySkipped ? 0 : getLogSetCount(entry);
-            const volume = credit.volume;
-            return (
-              <button key={entry.date} type="button" className="recent-entry" onClick={() => setSelectedDate(entry.date)}>
-                <div>
-                  <strong>{formatDateLabel(entry.date)}</strong>
-                  {preferences.logbookView === 'log' && (
-                    <small>{entry.daySkipped ? 'Skipped' : `${sets} sets · ${volume.toLocaleString()} lb`}</small>
-                  )}
-                </div>
-                <span>{progress.completed}/{progress.total}</span>
-              </button>
-            );
-          })
-        ) : (
-          <p className="empty-note">No logs yet.</p>
-        )}
-      </aside>
+      </section>
+
+      {editingLayout && (
+        <div className="arrange-banner" role="status">
+          <span>Drag a block by its grip, or use the arrows. The eye hides a block.</span>
+          <div>
+            <button className="icon-text-button compact" type="button" onClick={() => changeLayout(DEFAULT_LAYOUT)}>
+              <RotateCcw aria-hidden="true" />
+              <span>Reset</span>
+            </button>
+            <button className="icon-text-button compact primary" type="button" onClick={() => setEditingLayout(false)}>
+              <Check aria-hidden="true" />
+              <span>Done</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      <WorkoutPanel
+        dateKey={selectedDate}
+        exercises={getExercises(selectedDate)}
+        log={normalizeLog(selectedDate, logs[selectedDate])}
+        logs={logs}
+        preferences={preferences}
+        todayKey={todayKey}
+        getExercises={getExercises}
+        onReorder={(exerciseIds) => updateExerciseOrder(selectedDate, exerciseIds)}
+        onRename={(exerciseId, name, scope) => renameExercise(selectedDate, exerciseId, name, scope)}
+        canRenameTemplate={(exerciseId) => canRenameTemplate(selectedDate, exerciseId)}
+        onUpdate={(updater) => updateLog(selectedDate, updater)}
+        onClear={() => clearLog(selectedDate)}
+        layout={layout}
+        editingLayout={editingLayout}
+        onLayoutChange={changeLayout}
+        onSelectDate={setSelectedDate}
+        onToggleView={() =>
+          setPreferences((current) => ({ ...current, logbookView: current.logbookView === 'checklist' ? 'log' : 'checklist' }))
+        }
+        library={library}
+      />
     </div>
   );
+}
+
+function formatRelativeDay(dateKey: string, todayKey: string): string {
+  const diff = Math.round((parseDateKey(dateKey).getTime() - parseDateKey(todayKey).getTime()) / 86_400_000);
+  if (diff === -1) return 'Yesterday';
+  if (diff === 1) return 'Tomorrow';
+  return diff < 0 ? `${-diff} days ago` : `In ${diff} days`;
 }
 
 interface SavedExerciseLibraryEntry {
@@ -3052,10 +3087,12 @@ export function ExerciseGuideDialog({
   guide,
   saved,
   onClose,
+  lead,
 }: {
   guide: ExerciseGuide;
   saved: boolean;
   onClose: () => void;
+  lead?: ReactNode;
 }) {
   const dialogRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
@@ -3152,6 +3189,8 @@ export function ExerciseGuideDialog({
           <GuidePhotoFrames guide={guide} images={guide.images} label={guide.name} />
         )}
 
+        {lead}
+
         <div className="exercise-guide-content">
           <div className="exercise-guide-meta">
             <span>{getGuideFamilyLabel(guide)}</span>
@@ -3213,10 +3252,7 @@ export function ExerciseGuideDialog({
               ) : (
                 <div className="exercise-guide-pending">
                   <ImageIcon aria-hidden="true" />
-                  <p>
-                    This workout is saved from your log, but it does not have a dedicated form guide yet. It
-                    stays searchable while we expand the visual library.
-                  </p>
+                  <p>No form guide for this one yet.</p>
                 </div>
               )}
             </section>
@@ -3293,6 +3329,8 @@ export function SearchView({
     const guide = guideForPrefill(prefillQuery);
     return guide ? { guide, saved: true } : null;
   });
+  const guideSheet = useSheetHistory(Boolean(selectedGuide), () => setSelectedGuide(null));
+
   const openedPrefill = useRef<string | null>(guideForPrefill(prefillQuery) ? prefillQuery : null);
 
   useEffect(() => {
@@ -3424,7 +3462,6 @@ export function SearchView({
     <div className="view-stack exercise-search-view">
       <header className="exercise-search-title">
         <h1>Exercise library</h1>
-        <p>Choose a muscle. Find a stretch or movement.</p>
       </header>
 
       <section className="exercise-search-controls" aria-label="Exercise search controls">
@@ -3711,9 +3748,7 @@ export function SearchView({
           <h2>A good stretch is gentle.</h2>
         </div>
         <p>
-          Warm up with easy movement first. Ease into holds, breathe normally, and avoid bouncing. Aim for
-          mild tension; stop if it hurts. The starter doses are suggestions—use a smaller range whenever you
-          need it.
+          Warm up first, ease into holds, breathe, and stop if it hurts.
         </p>
         <div className="exercise-source-links">
           <a
@@ -3739,7 +3774,7 @@ export function SearchView({
         <ExerciseGuideDialog
           guide={selectedGuide.guide}
           saved={selectedGuide.saved}
-          onClose={() => setSelectedGuide(null)}
+          onClose={guideSheet.close}
         />
       )}
     </div>
@@ -4360,15 +4395,7 @@ export default function App() {
     }
   };
 
-  const openExerciseGuide = (name: string) => {
-    const query = name.trim();
-    const nextHash = exerciseSearchHash(query);
-    setSearchQuery(query);
-    setActiveTab('search');
-    if (window.location.hash !== nextHash) {
-      window.location.hash = nextHash;
-    }
-  };
+
 
   const updateLog = (dateKey: string, updater: (log: WorkoutLog) => WorkoutLog) => {
     setLogs((current) => {
@@ -4622,16 +4649,6 @@ export default function App() {
         className={`app-main ${activeTab === 'logbook' ? 'has-workout' : ''}`}
         tabIndex={-1}
       >
-        {activeTab === 'week' && (
-          <WeekView
-            logs={logs}
-            todayKey={todayKey}
-            selectedDate={selectedDate}
-            getExercises={getExercises}
-            setSelectedDate={setSelectedDate}
-            openLogbook={openLogbook}
-          />
-        )}
         {activeTab === 'calendar' && (
           <CalendarView
             logs={logs}
@@ -4648,6 +4665,7 @@ export default function App() {
             preferences={preferences}
             todayKey={todayKey}
             getExercises={getExercises}
+            openLogbook={openLogbook}
           />
         )}
         {activeTab === 'logbook' && (
@@ -4664,7 +4682,6 @@ export default function App() {
             canRenameTemplate={canRenameTemplateForDate}
             updateLog={updateLog}
             clearLog={clearLog}
-            onOpenExerciseGuide={openExerciseGuide}
           />
         )}
         {activeTab === 'search' && (
@@ -4690,10 +4707,8 @@ export default function App() {
         )}
       </main>
 
-      <AppFooter />
-
       <nav className="bottom-tabs" aria-label="Gym tabs">
-        {BOTTOM_TABS.map((tab) => (
+        {TABS.map((tab) => (
           <TabButton
             key={tab.id}
             active={activeTab === tab.id}
