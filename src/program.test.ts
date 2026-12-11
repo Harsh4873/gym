@@ -30,13 +30,14 @@ const STRETCH_NAMES = [
 
 const LIFTS_BY_SESSION: Record<keyof typeof PROGRAM, string[]> = {
   'CBL R1': ['Flat Bench', 'Lat Pulldown', 'Hack Squat', 'Ab Machine', 'Calf Raises', 'Tibialis Raise'],
-  'SARMS R1': ['Dumbbell Shoulder Press', 'Incline Curls', 'Overhead Extension', 'Leg Raises'],
-  'CBL R2': ['Flat DB Bench', 'Low Row', 'Hip Thrust', 'Back Extension + Incline Sit-Ups'],
+  'SARMS R1': ['Dumbbell Shoulder Press', 'Lateral Raises', 'Incline Curls', 'Overhead Extension', 'Leg Raises'],
+  'CBL R2': ['Flat DB Bench', 'Low Row', 'Hip Thrust', 'RDL', 'Back Extension + Incline Sit-Ups'],
   'SARMS R2': ['Military Press', 'Preacher Curl', 'Dips', 'Ab Machine'],
-  'CBL R3': ['Incline Bench', 'Face Pulls', 'Bulgarian Split Squat', 'Leg Raises'],
+  'CBL R3': ['Incline Bench', 'Cable Row', 'Bulgarian Split Squat', 'RDL', 'Leg Raises'],
   'SARMS R3': ['Lateral Raises', 'Hammer Curl', 'Triceps 7x7', 'Back Extension + Incline Sit-Ups'],
   'CBL R4': ['Incline Smith Bench', 'Lat Pulldown', 'Hack Squat', 'Ab Machine'],
-  'SARMS R4': ['Front Raises', 'EZ Bar Curls', 'Zottman Curls', 'Overhead Extension', 'Leg Raises'],
+  'SARMS R4': ['Lateral Raises', 'EZ Bar Curls', 'Zottman Curls', 'Overhead Extension', 'Leg Raises'],
+  'Walk + Abs': ['Walk', 'Leg Raises'],
 };
 
 const EXTRA_BY_SESSION: Record<keyof typeof PROGRAM, string[]> = {
@@ -48,6 +49,7 @@ const EXTRA_BY_SESSION: Record<keyof typeof PROGRAM, string[]> = {
   'SARMS R3': [],
   'CBL R4': [],
   'SARMS R4': ['Zottman Curls'],
+  'Walk + Abs': [],
 };
 
 const ANCHOR_DATES: Array<[string, (typeof SESSION_IDS)[number]]> = [
@@ -122,6 +124,7 @@ describe('8-day CBL/SARMS rotation', () => {
     }
     for (const sunday of ['2026-12-13', '2026-12-20', '2026-12-27', '2027-01-03']) {
       expect(isScheduleRestDay(sunday), sunday).toBe(true);
+      expect(getSessionForDate(sunday), sunday).toBe('Walk + Abs');
     }
     for (const day of ['2026-12-06', '2026-12-11', '2026-12-12', '2026-12-14', '2026-12-26']) {
       expect(isScheduleRestDay(day), day).toBe(false);

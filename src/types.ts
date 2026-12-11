@@ -7,7 +7,10 @@ export type Weekday =
   | 'Saturday'
   | 'Sunday';
 
-/** One day in the 8-day CBL/SARMS cycle. Calendar weekdays are not sessions. */
+/**
+ * A program session: one of the 8 CBL/SARMS rotation days, or the Sunday walk
+ * and abs day. Calendar weekdays are not sessions.
+ */
 export type SessionId =
   | 'CBL R1'
   | 'SARMS R1'
@@ -16,7 +19,8 @@ export type SessionId =
   | 'CBL R3'
   | 'SARMS R3'
   | 'CBL R4'
-  | 'SARMS R4';
+  | 'SARMS R4'
+  | 'Walk + Abs';
 
 /** Live program days are sessions. Historical log snapshots may still name a weekday. */
 export type ProgramDay = SessionId | Weekday;

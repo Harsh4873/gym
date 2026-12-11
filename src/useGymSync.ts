@@ -12,7 +12,7 @@ import type {
   GymCloudState,
   GymSyncRepository,
 } from './gymSync';
-import { normalizeLog, normalizePreferences, normalizeProgram } from './storage';
+import { normalizeLog, normalizePreferences, normalizeProgram, upgradeProgram } from './storage';
 import { syncAccountProblem, type SyncAccountProblem } from './sync-account';
 import { resolveOwnerVault } from './owner-vault';
 import type { LogsByDate, Preferences, ProgramByDay } from './types';
@@ -398,7 +398,11 @@ export function useGymSync({
 
     let nextProgram = programRef.current;
     let programUpdatedAt = metadata.programUpdatedAt;
-    const remoteProgram = state.core?.program ? normalizeProgram(state.core.program) : null;
+    // A program written by an older version is upgraded before it is compared or
+    // adopted, so a stale cloud copy cannot undo the template migration.
+    const remoteProgram = state.core?.program
+      ? upgradeProgram(normalizeProgram(state.core.program), state.core.programSchemaVersion ?? 18)
+      : null;
     const currentProgramFingerprint = fingerprint(programRef.current);
     const remoteProgramFingerprint = remoteProgram ? fingerprint(remoteProgram) : '';
     const previousRemoteProgramFingerprint = previousRemoteCore?.program
