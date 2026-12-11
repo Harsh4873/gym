@@ -54,15 +54,56 @@ export function daysBetweenDateKeys(fromKey: string, toKey: string): number {
 }
 
 /**
- * Map a calendar date key to the 8-day CBL/SARMS session. The cycle is anchored
- * to CYCLE_ANCHOR_DATE = CYCLE_ANCHOR_SESSION and then walks forward and backward
- * by whole days, not by weekday.
+ * The first day the Mon-Sat calendar schedule applies. Earlier dates keep the
+ * old daily cycle so logged history shows the session it was logged under.
  */
-export function getSessionForDate(dateKey: string): SessionId {
+export const WEEKLY_SCHEDULE_START = '2026-12-11';
+/** A Monday, and the session the Mon-Sat rotation starts from on that day. */
+export const WEEKLY_ANCHOR_DATE = '2026-12-14';
+export const WEEKLY_ANCHOR_SESSION: SessionId = 'CBL R4';
+/** The Friday and Saturday before the first anchored week. */
+const WEEKLY_SCHEDULE_OVERRIDES: Readonly<Record<string, SessionId>> = {
+  '2026-12-11': 'SARMS R3',
+  '2026-12-12': 'CBL R3',
+};
+
+function getDailyCycleSession(dateKey: string): SessionId {
   const anchorIndex = SESSION_IDS.indexOf(CYCLE_ANCHOR_SESSION);
   const offset = daysBetweenDateKeys(CYCLE_ANCHOR_DATE, dateKey);
   const index = ((offset + anchorIndex) % CYCLE_LENGTH + CYCLE_LENGTH) % CYCLE_LENGTH;
   return SESSION_IDS[index];
+}
+
+/** Sundays on the weekly schedule are a walk and abs, not a rotation session. */
+export function isScheduleRestDay(dateKey: string): boolean {
+  if (dateKey < WEEKLY_SCHEDULE_START) {
+    return false;
+  }
+  const offset = daysBetweenDateKeys(WEEKLY_ANCHOR_DATE, dateKey);
+  return ((offset % 7) + 7) % 7 === 6;
+}
+
+/**
+ * Map a calendar date key to its CBL/SARMS session. Before WEEKLY_SCHEDULE_START
+ * the 8-session cycle advanced every day. From then on it advances one session
+ * per Monday-Saturday day and Sunday does not advance it.
+ */
+export function getSessionForDate(dateKey: string): SessionId {
+  if (dateKey < WEEKLY_SCHEDULE_START) {
+    return getDailyCycleSession(dateKey);
+  }
+
+  const override = WEEKLY_SCHEDULE_OVERRIDES[dateKey];
+  if (override) {
+    return override;
+  }
+
+  const offset = daysBetweenDateKeys(WEEKLY_ANCHOR_DATE, dateKey);
+  const weeks = Math.floor(offset / 7);
+  const dayOfWeek = offset - weeks * 7;
+  const trainingDays = weeks * 6 + Math.min(dayOfWeek, 5);
+  const anchorIndex = SESSION_IDS.indexOf(WEEKLY_ANCHOR_SESSION);
+  return SESSION_IDS[((trainingDays + anchorIndex) % CYCLE_LENGTH + CYCLE_LENGTH) % CYCLE_LENGTH];
 }
 
 export function isStretchSectionLabel(label: string | undefined): boolean {
