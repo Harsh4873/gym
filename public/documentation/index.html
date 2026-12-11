@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cut">
+<title>Gym · Documentation</title>
+<meta name="description" content="A local-first strength logbook for an 8-day lifting cycle, with one-tap set logging, a rest timer, progress stats and optional private sync.">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex,nofollow">
+<style>
+/* harsh.bet docs kit v1. One self-contained page per app; edit --accent per app. */
+:root{
+  --accent:#a83f20;--accent-ink:var(--accent);
+  --bg:#f7f7f5;--panel:#ffffff;--panel-2:#f1f1ee;--ink:#17181b;--ink-2:#4a4d55;--ink-3:#7a7e88;
+  --line:#e3e3df;--code:#f3f2ee;--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.05);
+  --soft:color-mix(in oklab,var(--accent) 12%,transparent);
+  --soft-2:color-mix(in oklab,var(--accent) 22%,transparent);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme:dark){:root{--accent-ink:color-mix(in oklab,var(--accent) 50%,#fff);
+  --bg:#0e0f12;--panel:#16181d;--panel-2:#1c1f25;--ink:#eceef2;--ink-2:#b7bcc6;--ink-3:#868c98;
+  --line:#272b33;--code:#1b1e24;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:hidden}
+a{color:var(--accent-ink);text-underline-offset:2px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:9;background:var(--panel);padding:8px 12px}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:5;backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);
+  background:color-mix(in oklab,var(--bg) 82%,transparent);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.bar-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--ink);text-decoration:none;min-width:0}
+.dot{width:22px;height:22px;border-radius:7px;background:var(--accent);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);flex:none}
+.brand small{color:var(--ink-3);font-weight:500}
+.bar .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);
+  background:var(--panel);color:var(--ink);text-decoration:none;font-size:14px;font-weight:550;white-space:nowrap}
+.btn:hover{border-color:var(--accent-ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent-ink);color:#fff}
+
+/* hero */
+.hero{max-width:1180px;margin:0 auto;padding:44px 20px 8px}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;font:600 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--accent-ink);background:var(--soft);padding:7px 10px;border-radius:999px}
+.hero h1{font-size:clamp(32px,6vw,54px);line-height:1.05;letter-spacing:-.02em;margin:16px 0 10px}
+.hero p.lede{font-size:clamp(17px,2.2vw,20px);color:var(--ink-2);max-width:760px;margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chip{font-size:13px;padding:5px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--ink-2)}
+
+/* layout */
+.wrap{max-width:1180px;margin:0 auto;padding:24px 20px 80px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px}
+nav.toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;font-size:14px}
+nav.toc b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);margin-bottom:8px}
+nav.toc a{display:block;padding:6px 10px;border-left:2px solid var(--line);color:var(--ink-2);text-decoration:none}
+nav.toc a.on{color:var(--ink);border-left-color:var(--accent-ink);background:var(--soft);border-radius:0 8px 8px 0}
+nav.toc details summary{display:none}
+main{min-width:0}
+section{scroll-margin-top:80px;padding-top:8px;margin-bottom:56px}
+h2{font-size:clamp(24px,3.2vw,30px);letter-spacing:-.01em;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+h2 .n{font:600 13px/1 var(--mono);color:var(--accent-ink);background:var(--soft);padding:6px 8px;border-radius:8px}
+h3{font-size:19px;margin:28px 0 8px}
+h4{font-size:15px;margin:18px 0 6px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
+.sub{color:var(--ink-2);margin:0 0 18px}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li+li{margin-top:4px}
+hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+
+/* cards */
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin:18px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 16px 14px;box-shadow:var(--shadow)}
+.card h4{margin:0 0 6px;text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink)}
+.card p{margin:0;color:var(--ink-2);font-size:15px}
+.card .ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--soft);color:var(--accent-ink);margin-bottom:10px;font-size:18px}
+.stat{font:700 clamp(24px,3vw,30px)/1.1 var(--sans);letter-spacing:-.02em}
+.stat+small{color:var(--ink-3);font-size:13px}
+
+/* flow diagram */
+.flow{display:flex;align-items:stretch;gap:0;margin:20px 0;overflow-x:auto;padding-bottom:4px}
+.flow .step{flex:1 1 0;min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;position:relative}
+.flow .step b{display:block;font-size:15px}
+.flow .step span{display:block;color:var(--ink-2);font-size:13.5px;margin-top:4px}
+.flow .step .k{font:600 11px/1 var(--mono);color:var(--accent-ink);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;display:block}
+.flow .arrow{flex:0 0 28px;display:grid;place-items:center;color:var(--ink-3)}
+.flow .arrow::before{content:"→";font-size:20px}
+@media (max-width:760px){.flow{flex-direction:column}.flow .arrow{flex-basis:26px}.flow .arrow::before{content:"↓"}}
+
+/* callouts */
+.note{border:1px solid var(--soft-2);background:var(--soft);border-radius:var(--r);padding:14px 16px;margin:18px 0}
+.note.warn{border-color:color-mix(in oklab,#d97706 40%,transparent);background:color-mix(in oklab,#d97706 10%,transparent)}
+.note b:first-child{display:block;margin-bottom:2px}
+.note p{margin:4px 0 0}
+
+/* math */
+.eq{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:14px 16px;margin:14px 0;overflow-x:auto}
+.eq math{font-size:1.15em}
+.eq .cap{display:block;font-size:13px;color:var(--ink-3);margin-top:8px}
+math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math",serif}
+
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);margin:16px 0;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);background:var(--panel-2)}
+tr:last-child td{border-bottom:0}
+td code,li code,p code{font:13.5px var(--mono);background:var(--code);padding:1px 5px;border-radius:5px;word-break:break-word}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font:13px/1.55 var(--mono)}
+
+/* key-value + tags */
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:14px 0}
+dl.kv dt{font-weight:600}
+dl.kv dd{margin:0;color:var(--ink-2)}
+@media (max-width:560px){dl.kv{grid-template-columns:1fr}dl.kv dd{margin-bottom:8px}}
+.tag{display:inline-block;font:600 12px/1 var(--sans);padding:5px 8px;border-radius:6px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2);margin:2px 4px 2px 0}
+.tag.a{background:var(--soft);border-color:var(--soft-2);color:var(--accent-ink)}
+
+/* numbered steps */
+ol.steps{list-style:none;padding:0;counter-reset:s;margin:16px 0}
+ol.steps>li{counter-increment:s;position:relative;padding:2px 0 14px 44px;margin:0}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--soft);color:var(--accent-ink);font:700 13px/28px var(--sans);text-align:center}
+ol.steps>li::after{content:"";position:absolute;left:13.5px;top:32px;bottom:2px;width:1px;background:var(--line)}
+ol.steps>li:last-child::after{display:none}
+
+/* faq */
+details.faq{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0}
+details.faq summary{cursor:pointer;font-weight:600;list-style:none}
+details.faq summary::-webkit-details-marker{display:none}
+details.faq summary::after{content:"+";float:right;color:var(--ink-3)}
+details.faq[open] summary::after{content:"–"}
+figure{margin:18px 0}
+figure svg{max-width:100%;height:auto;display:block}
+figcaption{font-size:13px;color:var(--ink-3);margin-top:6px}
+
+footer{border-top:1px solid var(--line);color:var(--ink-3);font-size:14px}
+footer .in{max-width:1180px;margin:0 auto;padding:24px 20px calc(32px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+
+/* phone */
+@media (max-width:900px){
+  .wrap{grid-template-columns:1fr;gap:12px;padding-top:12px}
+  nav.toc{position:static;max-height:none}
+  nav.toc details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+  nav.toc details summary{display:block;cursor:pointer;font-weight:600}
+  nav.toc b{display:none}
+  nav.toc details[open] summary{margin-bottom:8px}
+  .hero{padding-top:28px}
+  .brand small{display:none}
+}
+@media print{.bar,nav.toc{display:none}.wrap{display:block}body{background:#fff}}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="bar-in">
+  <a class="brand" href="../"><span class="dot" aria-hidden="true"></span>Gym <small>Documentation</small></a>
+  <span class="sp"></span>
+  <a class="btn primary" href="../">Open Gym</a>
+</div></header>
+
+<div class="hero">
+  <span class="eyebrow">Documentation</span>
+  <h1>Gym</h1>
+  <p class="lede">A local-first strength logbook for an 8-day lifting cycle, with one-tap set logging, a rest timer, progress stats and optional private sync.</p>
+  <div class="meta"><span class="chip">harsh.bet/gym</span><span class="chip">Updated December 11, 2026</span></div>
+</div>
+
+<div class="wrap">
+  <nav class="toc" aria-label="On this page"><details open><summary>Contents</summary><b>On this page</b>
+    <!-- TOC links are filled in by the script below from the section headings -->
+  </details></nav>
+  <main id="content">
+    <section id="overview">
+      <h2>Overview</h2>
+      <p class="sub">Gym is a phone-first logbook for one strength program: an 8-day rotation of lifting sessions, each opened by the same short stretch routine. It works fully offline in the browser, and can optionally sync between devices with a Google sign-in.</p>
+      <div class="grid">
+        <div class="card"><div class="ico">📒</div><h4>Logbook</h4><p>Today's session as a stack of movable blocks: session status, the 8-day strip, a rest timer, the exercise list, notes and recent days.</p></div>
+        <div class="card"><div class="ico">🗓️</div><h4>Calendar</h4><p>A month grid. Every day shows its session, its status color and how many exercises were done. Tap a day to open it in the Logbook.</p></div>
+        <div class="card"><div class="ico">🏆</div><h4>Progress</h4><p>Weekly goal ring, streak, 28-day volume, a 16-week training heatmap, the last 7 days of load and your best sets.</p></div>
+        <div class="card"><div class="ico">🔎</div><h4>Search</h4><p>An exercise library with photos, muscles and step-by-step instructions, plus coached stretch guides. Filter by body region, equipment and level.</p></div>
+        <div class="card"><div class="ico">⚙️</div><h4>Settings</h4><p>Weekly goal, quick-start rest time, sync, backups, and the template editor for all eight sessions.</p></div>
+      </div>
+      <div class="grid">
+        <div class="card"><div class="stat">8</div><small>sessions in the cycle, no rest days</small></div>
+        <div class="card"><div class="stat">6</div><small>stretches that open every session</small></div>
+        <div class="card"><div class="stat">876</div><small>exercises in the bundled library</small></div>
+        <div class="card"><div class="stat">0</div><small>analytics or trackers</small></div>
+      </div>
+    </section>
+
+    <section id="quick-start">
+      <h2>How to use it</h2>
+      <p class="sub">The normal flow during a workout, from opening the app to closing the session.</p>
+      <div class="flow">
+        <div class="step"><span class="k">Open</span><b>Today's session</b><span>The Logbook opens on today. The cycle decides which session it is.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Start</span><b>Start workout</b><span>Empty set rows are created for every exercise, sized to its target set count.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Log</span><b>Tap a set number</b><span>One tap fills the set like last time and starts the rest timer.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Check</span><b>Mark done</b><span>Done exercises sink to the bottom of their block. The ring fills.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Close</span><b>Finish</b><span>Stamps the finish time. Reopen later if you need to add more.</span></div>
+      </div>
+      <h3>Phone tips</h3>
+      <ul>
+        <li>The tab bar sits at the bottom on phones and in the header on wider screens. The gear icon opens Settings, the sun or moon switches theme.</li>
+        <li>In a set field, <b>Enter</b> (the keyboard's Next key) jumps to the next field, so a set can be typed without reaching for the screen.</li>
+        <li>Sheets (the workout menu and the exercise sheet) close with the phone's back button, a tap outside, or <b>Escape</b>.</li>
+        <li>Quick-logging a set gives a short vibration on phones that support it.</li>
+        <li>Leave the weight blank to log a body-weight set. Stretch rows ask for hold seconds instead of reps.</li>
+      </ul>
+      <h3>Links that open a view</h3>
+      <p>Navigation is hash based, so every view works on GitHub Pages without server rewrites and can be bookmarked.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Address</th><th>Opens</th></tr></thead>
+        <tbody>
+          <tr><td><code>#logbook</code></td><td>Logbook (also the default). The old <code>#today</code> still works.</td></tr>
+          <tr><td><code>#calendar</code></td><td>Calendar. The old <code>#week</code> still works.</td></tr>
+          <tr><td><code>#milestones</code></td><td>Progress</td></tr>
+          <tr><td><code>#search?q=hip flexors</code></td><td>Search, pre-filled with a query</td></tr>
+          <tr><td><code>#settings</code></td><td>Settings</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="program">
+      <h2>The 8-day cycle</h2>
+      <p class="sub">Sessions follow a fixed rotation of eight days, not the days of the week. Every calendar date maps to exactly one session.</p>
+      <figure>
+        <svg viewBox="0 0 320 320" role="img" aria-label="Eight sessions arranged in a loop: CBL R1, SARMS R1, CBL R2, SARMS R2, CBL R3, SARMS R3, CBL R4, SARMS R4">
+          <circle cx="160" cy="160" r="110" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="2" stroke-dasharray="4 6"/>
+          <g font-family="system-ui, sans-serif" font-size="11" font-weight="600" text-anchor="middle">
+            <circle cx="160" cy="50" r="27" fill="var(--accent)"/><text x="160" y="54" fill="#fff">CBL R1</text>
+            <circle cx="237.8" cy="82.2" r="27" fill="var(--soft-2)"/><text x="237.8" y="86" fill="currentColor">SARMS R1</text>
+            <circle cx="270" cy="160" r="27" fill="var(--accent)"/><text x="270" y="164" fill="#fff">CBL R2</text>
+            <circle cx="237.8" cy="237.8" r="27" fill="var(--soft-2)"/><text x="237.8" y="242" fill="currentColor">SARMS R2</text>
+            <circle cx="160" cy="270" r="27" fill="var(--accent)"/><text x="160" y="274" fill="#fff">CBL R3</text>
+            <circle cx="82.2" cy="237.8" r="27" fill="var(--soft-2)"/><text x="82.2" y="242" fill="currentColor">SARMS R3</text>
+            <circle cx="50" cy="160" r="27" fill="var(--accent)"/><text x="50" y="164" fill="#fff">CBL R4</text>
+            <circle cx="82.2" cy="82.2" r="27" fill="var(--soft-2)"/><text x="82.2" y="86" fill="currentColor">SARMS R4</text>
+          </g>
+          <text x="160" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="currentColor">8 days</text>
+          <text x="160" y="174" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="currentColor" fill-opacity=".6">then repeat</text>
+        </svg>
+        <figcaption>The rotation alternates two kinds of session. Filled: CBL days. Tinted: SARMS days.</figcaption>
+      </figure>
+      <h3>Which session is today</h3>
+      <p>The cycle is pinned to one known date, the anchor. Today's session is found by counting whole days from the anchor and wrapping around the eight sessions. "Today" is the calendar date in the America/Chicago time zone, and days are counted with UTC date parts so daylight saving changes can never shift the count.</p>
+      <div class="eq">
+        <math display="block">
+          <mrow><mi>i</mi><mo>=</mo><mo>(</mo><mo>(</mo><mi>d</mi><mo>+</mo><msub><mi>i</mi><mi>a</mi></msub><mo>)</mo><mspace width="0.3em"/><mo lspace="0" rspace="0">mod</mo><mspace width="0.3em"/><mn>8</mn><mo>+</mo><mn>8</mn><mo>)</mo><mspace width="0.3em"/><mo lspace="0" rspace="0">mod</mo><mspace width="0.3em"/><mn>8</mn></mrow>
+        </math>
+        <span class="cap"><i>d</i> = whole days from the anchor date (2026-11-21) to the date, negative for earlier dates. <i>i<sub>a</sub></i> = 4, the position of CBL R3, the anchor's session. <i>i</i> is the position in the list CBL R1, SARMS R1, … SARMS R4. The double modulo keeps the result positive for past dates. <code>src/program.ts</code></span>
+      </div>
+      <p>The "8-day cycle" block in the Logbook walks back from the selected day to the most recent CBL R1 and shows that full round of eight days with a small progress ring on each.</p>
+
+      <h3>What each session holds</h3>
+      <p>Every session starts with the same six-move stretch routine (Cat-Cow, Bird Dog, Hip Flexor Stretch, Glute Bridge, Child's Pose, Figure-4 Glute Stretch), then its lifts. Items marked <span class="tag">extra</span> are optional add-ons.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Session</th><th>Lifts, in order</th></tr></thead>
+        <tbody>
+          <tr><td><b>CBL R1</b></td><td>Flat Bench · Lat Pulldown · Hack Squat · Ab Machine · Calf Raises <span class="tag">extra</span> · Tibialis Raise <span class="tag">extra</span></td></tr>
+          <tr><td><b>SARMS R1</b></td><td>Dumbbell Shoulder Press · Incline Curls · Overhead Extension · Leg Raises</td></tr>
+          <tr><td><b>CBL R2</b></td><td>Flat DB Bench · Low Row · Hip Thrust · Back Extension + Incline Sit-Ups</td></tr>
+          <tr><td><b>SARMS R2</b></td><td>Military Press · Preacher Curl · Dips · Ab Machine</td></tr>
+          <tr><td><b>CBL R3</b></td><td>Incline Bench · Face Pulls · Bulgarian Split Squat · Leg Raises</td></tr>
+          <tr><td><b>SARMS R3</b></td><td>Lateral Raises · Hammer Curl · Triceps 7x7 · Back Extension + Incline Sit-Ups</td></tr>
+          <tr><td><b>CBL R4</b></td><td>Incline Smith Bench · Lat Pulldown · Hack Squat · Ab Machine</td></tr>
+          <tr><td><b>SARMS R4</b></td><td>Front Raises · EZ Bar Curls · Zottman Curls <span class="tag">extra</span> · Overhead Extension · Leg Raises</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Targets</h3>
+      <p>Each exercise carries a target: sets, a rep range and a rest time. The program rule shown on every session is <b>work top to bottom, leave 2–3 reps in the tank, never go to failure</b>.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Target type</th><th>Used for</th><th>Sets</th><th>Reps</th><th>Rest</th></tr></thead>
+        <tbody>
+          <tr><td>Strength</td><td>Compound presses, pulls, dips</td><td>4</td><td>6–10</td><td>120 s</td></tr>
+          <tr><td>Hypertrophy</td><td>Isolation and abs</td><td>3</td><td>10–15</td><td>60 s</td></tr>
+          <tr><td>Lower body</td><td>Squats, hip thrust, split squat</td><td>2</td><td>10–12</td><td>90 s</td></tr>
+          <tr><td>Calf</td><td>Calf and tibialis raises</td><td>2</td><td>15–20</td><td>60 s</td></tr>
+          <tr><td>Triceps 7x7</td><td>Triceps 7x7</td><td>7</td><td>7</td><td>60 s</td></tr>
+          <tr><td>Daily stretch</td><td>The six warm-up stretches</td><td>1 round</td><td>hold</td><td>none</td></tr>
+          <tr><td>Default (new strength)</td><td>Exercises you add yourself</td><td>3</td><td>8–12</td><td>90 s</td></tr>
+          <tr><td>Default (new stretch)</td><td>Stretches you add yourself</td><td>2 rounds</td><td>hold</td><td>30 s</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note"><b>How progression works</b><p>The app does not auto-increase weights. Progression is driven by what you see: the "last time" chip on each exercise, one-tap logging that copies last time's numbers as a starting point, the trend line in the exercise sheet, and the best-sets board. You raise the load when the top of the rep range feels easy within the 2–3 reps-in-reserve rule.</p></div>
+      <p>A name containing words like stretch, fold, mobility, pose, cat-cow, bird dog or warm-up is treated as a stretch; anything else is a strength exercise.</p>
+    </section>
+
+    <section id="logbook">
+      <h2>Logbook</h2>
+      <p class="sub">The main screen. It shows one date at a time; the arrows and the date button move between days, and a Today button jumps back.</p>
+      <h3>Movable blocks</h3>
+      <p>The grid icon in the Logbook header turns on arrange mode. Drag a block by its grip or use the up and down arrows; the eye icon hides a block. Reset restores the default order. The layout is saved in this browser only.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Block</th><th>What it shows</th><th>Can hide</th></tr></thead>
+        <tbody>
+          <tr><td>Session</td><td>Progress ring (done / total), session name and status, sets logged, pounds moved, time in session, the main action (Start, Finish, Reopen) and the ⋯ menu</td><td>No</td></tr>
+          <tr><td>8-day cycle</td><td>The current round of eight days with a mini ring and status color each. Tap a day to open it.</td><td>Yes</td></tr>
+          <tr><td>Rest timer</td><td>Countdown ring, presets of 60 s, 90 s, 2 m and 3 m, play/pause and reset</td><td>Yes</td></tr>
+          <tr><td>Exercises</td><td>The session's exercises grouped by section (Morning Stretch, then lifts), with set rows</td><td>No</td></tr>
+          <tr><td>Notes</td><td>A session note ("How did it feel?") and a PR note ("New best? Write it here.")</td><td>Yes</td></tr>
+          <tr><td>Recent days</td><td>The six most recent days with any activity, with done / total counts</td><td>Yes</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Session states</h3>
+      <p>The headline in the Session block reads one of: Ready to start, In progress, Session live, Workout logged, Session finished, or Day skipped. Start creates empty set rows for every exercise (one row per target set) and saves a snapshot of the day's exercise list, so later template edits never rewrite a logged day. Finish needs at least one logged set or done exercise, or a started session where every exercise was skipped. Reopen keeps the time already spent, so the session clock continues where it stopped.</p>
+
+      <h3>One-tap set logging</h3>
+      <p>Each empty set row has a numbered button. Tapping it fills the set from the best available source, in this order:</p>
+      <ol class="steps">
+        <li><b>The same set from last time.</b> Set 2 copies last session's set 2 for this exercise.</li>
+        <li><b>The set just above it today.</b> Useful for straight sets at one weight.</li>
+        <li><b>Last time's final set.</b> When last time had fewer sets than today.</li>
+        <li><b>The target reps at body weight.</b> If there is no history at all (strength only).</li>
+      </ol>
+      <p>"Last time" means the most recent earlier day, skipping skipped days, that has this exercise, matched first by its id and then by name, so a renamed copy on another session still counts. After a quick log the rest timer starts with the exercise's own rest time, or the quick-start default from Settings if it has none.</p>
+      <p>Other shortcuts: <b>Use last sets</b> copies every set from last time into an empty exercise, and <b>Load last workout</b> in the ⋯ menu does that for every empty exercise at once.</p>
+
+      <h3>Rest timer</h3>
+      <p>Marking an exercise done or quick-logging a set restarts the timer with that exercise's rest target. The timer stores an absolute end time rather than counting ticks, so it stays correct when the phone locks or the browser throttles a background tab. Timers are kept per date, so a running timer survives switching to another day and back.</p>
+
+      <h3>Workout menu (⋯)</h3>
+      <dl class="kv">
+        <dt>Load last workout</dt><dd>Fill every empty exercise with its sets from last time.</dd>
+        <dt>Complete all</dt><dd>Mark every exercise done and stamp start and finish times.</dd>
+        <dt>Pair a superset</dt><dd>Link two exercises so they display together. Needs two unpaired exercises.</dd>
+        <dt>Reorder exercises</dt><dd>Drag handles to change the order for that day.</dd>
+        <dt>Switch to checklist</dt><dd>A lighter view with just check boxes; set rows, the rest timer and the PR note are hidden.</dd>
+        <dt>Skip this day</dt><dd>Marks the whole day skipped. Skipped days add no volume or reps to any total.</dd>
+        <dt>Clear this day</dt><dd>Deletes the day's log (synced as a deletion if sync is on).</dd>
+      </dl>
+
+      <h3>Exercise sheet</h3>
+      <p>Tapping an exercise opens its sheet: quick actions (Mark done, Skip, Rename), the guide from the library, and <b>Your history</b> for that exercise:</p>
+      <ul>
+        <li>number of days logged, best set (pounds × reps) and heaviest weight lifted</li>
+        <li>a sparkline of the last 12 sessions, using each day's volume, or its reps for body-weight work</li>
+        <li>the six most recent days with every set, each one tappable to jump to that day</li>
+      </ul>
+      <p>Rename offers <b>This day</b> (only the open date) or <b>Every week</b> (changes the session template from then on).</p>
+    </section>
+
+    <section id="progress">
+      <h2>Progress and stats</h2>
+      <p class="sub">Every number on the Progress tab, and how it is computed. Skipped days never count toward any of them.</p>
+      <h3>Volume</h3>
+      <p>Volume is pounds times reps. A set only has volume when it has a positive weight and positive reps; body-weight sets and timed stretch holds count as zero.</p>
+      <div class="eq">
+        <math display="block">
+          <mrow><msub><mi>V</mi><mtext>set</mtext></msub><mo>=</mo><mi>w</mi><mo>×</mo><mi>r</mi><mspace width="1em"/><msub><mi>V</mi><mtext>day</mtext></msub><mo>=</mo><munder><mo>∑</mo><mtext>sets</mtext></munder><msub><mi>w</mi><mi>s</mi></msub><msub><mi>r</mi><mi>s</mi></msub></mrow>
+        </math>
+        <span class="cap"><i>w</i> = pounds, <i>r</i> = reps. The day total sums every set of every exercise on that date. <code>src/insights.ts</code></span>
+      </div>
+      <h3>Best sets (PRs)</h3>
+      <p>For each exercise (matched by name, case and spacing ignored) the app keeps the single set with the highest <i>w × r</i>. The board lists the eight most recently set records, each with the date it was set and how many days that exercise has been logged. Tapping one opens that day. The free-text PR notes from the Notes block are listed underneath.</p>
+      <h3>Weekly goal and streak</h3>
+      <div class="eq">
+        <math display="block">
+          <mrow><mtext>ring %</mtext><mo>=</mo><mtext>round</mtext><mo>(</mo><mfrac><mtext>finished sessions this Mon–Sun week</mtext><mtext>weekly goal</mtext></mfrac><mo>×</mo><mn>100</mn><mo>)</mo></mrow>
+        </math>
+        <span class="cap">The weekly goal is 1 to 7 sessions (default 5), set in Settings.</span>
+      </div>
+      <p>A session counts as <b>finished</b> when it has a finish time and some recorded work, or when every exercise is marked done. The <b>streak</b> counts finished sessions on consecutive days going back from today, up to 90 days. If today is not finished yet it is left out instead of breaking the streak.</p>
+      <h3>28-day totals</h3>
+      <p>The headline numbers next to the ring cover the last 28 days, including today: total volume, finished sessions, and stretch days (days where at least one stretch was marked done).</p>
+      <h3>Training heatmap</h3>
+      <p>Sixteen Monday-start weeks ending with the current week. Each cell gets a level from 0 to 4, scaled against your heaviest day in the whole log:</p>
+      <div class="eq">
+        <math display="block">
+          <mrow><mtext>level</mtext><mo>=</mo><mrow><mo>{</mo><mtable columnalign="left">
+            <mtr><mtd><mo>min</mo><mo>(</mo><mn>4</mn><mo>,</mo><mspace width="0.2em"/><mn>1</mn><mo>+</mo><mo>⌊</mo><mfrac><msub><mi>V</mi><mtext>day</mtext></msub><msub><mi>V</mi><mtext>max</mtext></msub></mfrac><mo>×</mo><mn>3.99</mn><mo>⌋</mo><mo>)</mo></mtd><mtd><mtext>if the day has volume</mtext></mtd></mtr>
+            <mtr><mtd><mn>1</mn></mtd><mtd><mtext>trained, but no weighted volume</mtext></mtd></mtr>
+            <mtr><mtd><mn>0</mn></mtd><mtd><mtext>no activity</mtext></mtd></mtr>
+          </mtable></mrow></mrow>
+        </math>
+        <span class="cap"><i>V</i><sub>max</sub> = the largest single-day volume across all logs. Future cells are disabled; tapping a past cell opens that day.</span>
+      </div>
+      <h3>Last 7 days</h3>
+      <p>One bar per day, height equal to that day's volume as a share of the biggest day in the window (with a small minimum so empty days still show).</p>
+      <h3>Day status colors</h3>
+      <p>The Calendar, the cycle strip and the legend all use the same rules:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Status</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag a">Completed</span></td><td>Every exercise of the day is marked done</td></tr>
+          <tr><td><span class="tag">Partial</span></td><td>Some exercises done, or any activity (sets, notes, a start time, skips)</td></tr>
+          <tr><td><span class="tag">Planned</span></td><td>Today with nothing logged yet, or a day with a saved plan or supersets</td></tr>
+          <tr><td><span class="tag">Skipped</span></td><td>The day was skipped from the menu</td></tr>
+          <tr><td><span class="tag">Not logged</span></td><td>A past day with nothing recorded</td></tr>
+          <tr><td><span class="tag">Future</span></td><td>A later date with no activity yet; logging ahead turns it partial or completed</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="library">
+      <h2>Exercise library</h2>
+      <p class="sub">The Search tab. A browsable library of movements with photos and instructions, and the guides that open from any exercise in the Logbook.</p>
+      <div class="grid">
+        <div class="card"><div class="stat">752</div><small>strength records</small></div>
+        <div class="card"><div class="stat">124</div><small>stretching records</small></div>
+        <div class="card"><div class="stat">24</div><small>extra hand-written stretch guides</small></div>
+      </div>
+      <h3>Where the data comes from</h3>
+      <p>The library is the public-domain <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a> project, copied into the app at a pinned revision (876 records). A small script, <code>scripts/sync-exercise-library.py</code>, refreshes the catalog and downloads the stretch photos to <code>public/exercises/library/</code>; it is run by hand, not on a schedule. The app splits the catalog into a small stretch file that loads first and a larger strength file that loads after it, so stretch guides are ready quickly. Hand-written stretch guides add coaching fields (what you should feel, what to avoid, an easier version, a cue and a dose).</p>
+      <h3>Search and filters</h3>
+      <ul>
+        <li><b>All exercises</b> or <b>My exercises</b> (the movements saved in your eight sessions, filterable by session).</li>
+        <li>Movement type (Stretch or Strength), body region (17 regions from hip flexors to feet), equipment (body only, wall/door/chair/strap/towel support, or equipment) and a beginner-only toggle.</li>
+        <li>Every word of the query must match somewhere in the name, category, equipment, muscles or tags. Plain-language words are mapped to the library's terms, so "butt" finds glutes, "quads" finds quadriceps and "mobility" finds stretches. Common misspellings like "strenght" are also mapped.</li>
+      </ul>
+      <p>When an exercise in your program has no exact match in the library, the app tries hand-made aliases and combined guides (for example a superset name that covers two movements), and otherwise shows a plain fallback guide.</p>
+    </section>
+
+    <section id="settings">
+      <h2>Settings and the template editor</h2>
+      <dl class="kv">
+        <dt>Weekly session goal</dt><dd>1 to 7 finished sessions per Monday–Sunday week. Drives the Progress ring.</dd>
+        <dt>Quick-start rest timer</dt><dd>30, 60, 90, 120 or 180 seconds. Used by the play button when the timer is empty and for exercises without their own rest target. Default 90.</dd>
+        <dt>Firebase sync</dt><dd>Sign in with Google, see the sync state and last sync time, retry, or sign out.</dd>
+        <dt>Backups</dt><dd>Export a full JSON backup (logs, program and preferences) as <code>gym-backup-&lt;date&gt;.json</code>, or import one.</dd>
+        <dt>Sessions</dt><dd>Pick any of the eight sessions to edit its template: add an exercise (strength or stretch), rename, reorder, remove, and set sets, rep range and rest.</dd>
+      </dl>
+      <p>Template changes apply to upcoming sessions. Days that were already started keep their own snapshot of the exercise list.</p>
+      <div class="note warn"><b>Importing replaces data</b><p>Before an import the app shows how many workout days will be added, replaced and removed, and warns that the program and settings will be replaced too. With sync on, the import replaces the synced data on every signed-in device, and it is blocked until the current sync has finished.</p></div>
+    </section>
+
+    <section id="architecture">
+      <h2>How it works</h2>
+      <p class="sub">A React and TypeScript single-page app built with Vite. There is no server of its own: the browser is the primary store, and Firestore is an optional mirror.</p>
+      <div class="flow">
+        <div class="step"><span class="k">UI</span><b>React state</b><span>Logs, program and preferences live in memory while the app is open.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Instant</span><b>localStorage</b><span>Every change is written to the browser right away. This is the offline copy.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">650 ms</span><b>Debounced sync</b><span>If signed in, changes are batched and pushed after a short pause.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Cloud</span><b>Firestore</b><span>One core document plus one document per workout day, with live updates back.</span></div>
+      </div>
+      <h3>What is stored in the browser</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Key</th><th>Holds</th></tr></thead>
+        <tbody>
+          <tr><td><code>harsh-gym-logs-v1</code></td><td>Every workout day, keyed by date</td></tr>
+          <tr><td><code>harsh-gym-program-v1</code></td><td>The eight session templates, with a schema version</td></tr>
+          <tr><td><code>harsh-gym-preferences-v1</code></td><td>Weekly goal, quick-start rest, log or checklist view</td></tr>
+          <tr><td><code>harsh-gym-layout-v1</code></td><td>Logbook block order and hidden blocks (never synced)</td></tr>
+          <tr><td><code>harsh-gym-rest-timer-v1</code></td><td>Running rest timers, one per date (never synced)</td></tr>
+          <tr><td><code>harsh-gym-theme-v1</code></td><td>Light or dark theme (never synced)</td></tr>
+          <tr><td><code>harsh-gym-sync-meta-v1</code></td><td>This browser's client id, change fingerprints and deletion markers</td></tr>
+        </tbody>
+      </table></div>
+      <h3>A day's log</h3>
+      <p>Each date holds which exercises are done and which are skipped, the sets for each exercise (weight mode, pounds, reps or hold seconds), supersets, the two notes, a skipped-day flag, start and finish times, an update time, and the exercise snapshot taken when the session started. Sets are stored under an exercise id built from the session and a permanent slot number (for example <code>cbl-r1-7</code>), so reordering a session never points old sets at the wrong exercise.</p>
+      <h3>Sync and conflict rules</h3>
+      <ol class="steps">
+        <li><b>Per-day documents.</b> Every workout day is its own cloud document, so two devices editing different days never collide.</li>
+        <li><b>Newest wins.</b> When both sides changed the same day, the version with the later update time wins. A deletion is a "tombstone" document that takes part in the same comparison, and on an exact tie the deletion wins so a cleared day cannot come back.</li>
+        <li><b>Monotonic clocks.</b> Each local edit bumps the update time to at least one millisecond past the previous one, and past any newer remote time, so a fresh edit is never mistaken for an old one.</li>
+        <li><b>Program and preferences.</b> These sync as one core document. A device still on the shipped defaults takes the cloud copy; otherwise the newer side wins. Changes are detected with an order-independent fingerprint.</li>
+      </ol>
+      <h3>Program migrations</h3>
+      <p>The program has gone through many versions (the current schema is version 18). The code keeps a cumulative list of every name each slot has ever shipped under. On load, a stored exercise whose name is in that list follows the current default; a name not in the list was typed by you and is kept; a slot that was retired on purpose is removed. Older logs that still mention retired court-sport entries are cleaned when loaded or imported.</p>
+      <h3>When something fails</h3>
+      <ul>
+        <li>No Firebase configuration in the build: the app runs local-only and says so in Settings.</li>
+        <li>Offline or a network error: the sync badge shows Offline or Sync error, local data keeps working, and Retry is available.</li>
+        <li>The exercise library fails to load: the Search tab shows a retry button; logging is unaffected.</li>
+      </ul>
+    </section>
+
+    <section id="privacy">
+      <h2>Data and privacy</h2>
+      <div class="grid">
+        <div class="card"><div class="ico">📱</div><h4>Local first</h4><p>Without sign-in nothing leaves the browser. All logs live in localStorage on that device.</p></div>
+        <div class="card"><div class="ico">🔐</div><h4>Private sync</h4><p>Sync needs a verified Google account that has been provisioned in the owner's private vault. Any other account is refused and nothing is read or written.</p></div>
+        <div class="card"><div class="ico">🚫</div><h4>No tracking</h4><p>No analytics, ads or third-party scripts. The exercise library is served from the app itself.</p></div>
+      </div>
+      <p>The Firebase web configuration in the bundle is an app identifier, not a password. Access is enforced by Firebase Authentication and the Firestore security rules in <code>firestore.rules</code>, which only let a provisioned member reach that vault's <code>gym/core</code> and <code>logs</code> documents. Rest timers, the theme and the block layout are never uploaded.</p>
+      <p>This documentation page is public and contains no workout data.</p>
+    </section>
+
+    <section id="develop">
+      <h2>Deploy and development</h2>
+      <dl class="kv">
+        <dt>Stack</dt><dd>React 18, TypeScript, Vite 6, lucide-react icons, Firebase 12 (Auth + Firestore), Vitest</dd>
+        <dt>Base path</dt><dd><code>/gym/</code></dd>
+        <dt>Hosting</dt><dd>GitHub Pages, deployed by GitHub Actions on every push to <code>main</code> (or by hand)</dd>
+      </dl>
+      <div class="flow">
+        <div class="step"><span class="k">1</span><b>npm ci</b><span>Install locked dependencies on Node 22.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">2</span><b>Unit tests</b><span><code>npm test</code> (Vitest).</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">3</span><b>Rules tests</b><span><code>npm run test:rules</code> against the Firestore emulator.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">4</span><b>Type-check + build</b><span>Firebase values come from repository variables.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">5</span><b>Verify + deploy</b><span>Checks the artifact, then publishes to Pages.</span></div>
+      </div>
+      <pre>npm ci
+npm test            # unit tests
+npm run test:rules  # Firestore rules, needs Java + the emulator
+npm run typecheck
+npm run build       # needs the six VITE_FIREBASE_* variables
+GYM_ALLOW_LOCAL_ONLY_BUILD=1 npm run build   # deliberate local-only build</pre>
+      <div class="note"><b>Build safety check</b><p>A production build refuses to run when any of the six Firebase variables is missing, because such a bundle could never sync and would not say so. Leaving all six unset is allowed only with the explicit local-only flag above; a partial set is always rejected.</p></div>
+      <p>This page lives at <code>public/documentation/index.html</code> and Vite copies it to <code>dist/documentation/</code>.</p>
+    </section>
+
+    <section id="limits">
+      <h2>Limits and FAQ</h2>
+      <ul>
+        <li>Weights are in pounds only.</li>
+        <li>There is no automatic load progression or deload; the app shows history and you decide.</li>
+        <li>PR detection uses the highest pounds × reps set, not an estimated one-rep max, so a lighter set with many reps can beat a heavy single.</li>
+        <li>The cycle anchor and time zone are fixed in code. Changing the rotation start means a code change.</li>
+        <li>The block layout, theme and rest timers are per browser and do not sync.</li>
+        <li>Sync is limited to the owner's provisioned accounts; it is not a multi-user service.</li>
+      </ul>
+      <details class="faq"><summary>Why did my session change when I opened the app on a different day of the week?</summary><p>Sessions follow the 8-day rotation, not weekdays. The same weekday lands on a different session each week.</p></details>
+      <details class="faq"><summary>I renamed an exercise. Will my history follow it?</summary><p>History matches by the exercise's permanent slot first, then by name. A rename for "Every week" keeps the slot, so old sets stay attached. The exercise sheet's history and best sets match by name, so they show the history under the current name.</p></details>
+      <details class="faq"><summary>Does a skipped day break my streak?</summary><p>Yes. The streak counts consecutive finished sessions, and a skipped day is not a finished session. Skipped days also add nothing to volume or reps.</p></details>
+      <details class="faq"><summary>What happens if I log on two phones at once?</summary><p>Different days merge cleanly. If both phones edit the same day, the later edit wins for that whole day.</p></details>
+    </section>
+  </main>
+</div>
+
+<footer><div class="in">
+  <span>Gym · harsh.bet</span>
+  <a href="../">Back to Gym</a>
+  <a href="https://github.com/Harsh4873/gym">Source on GitHub</a>
+</div></footer>
+
+<script>
+(function(){
+  var nav=document.querySelector('nav.toc details'),secs=[].slice.call(document.querySelectorAll('main section[id]'));
+  secs.forEach(function(s,i){
+    var h=s.querySelector('h2');if(!h)return;
+    if(!h.querySelector('.n')){var n=document.createElement('span');n.className='n';n.textContent=String(i+1).padStart(2,'0');h.prepend(n)}
+    var a=document.createElement('a');a.href='#'+s.id;a.textContent=h.textContent.replace(/^\d+/,'').trim();nav.appendChild(a);
+  });
+  if(matchMedia('(max-width:900px)').matches)nav.open=false;
+  nav.addEventListener('click',function(e){if(e.target.tagName==='A'&&matchMedia('(max-width:900px)').matches)nav.open=false});
+  var links=[].slice.call(nav.querySelectorAll('a'));
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(l){l.classList.toggle('on',l.getAttribute('href')==='#'+e.target.id)})}})},{rootMargin:'-20% 0px -70% 0px'});
+    secs.forEach(function(s){io.observe(s)});
+  }
+})();
+</script>
+</body>
+</html>

@@ -4056,6 +4056,10 @@ function SettingsView({
           <p className="eyebrow">Settings</p>
           <h1>Training system</h1>
         </div>
+        <a className="icon-text-button compact docs-link" href={`${import.meta.env.BASE_URL}documentation/`}>
+          <BookOpen aria-hidden="true" />
+          <span>Docs</span>
+        </a>
       </section>
 
       <div className="settings-grid">
