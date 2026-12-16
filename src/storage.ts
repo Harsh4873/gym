@@ -7,7 +7,9 @@ import {
   LOWER_BODY_TARGET_V18,
   programDaySlug,
   PROGRAM_SESSION_IDS,
+  REST_DAY_SESSION,
   SESSION_IDS,
+  LEGACY_SESSION_IDS,
   SHIPPED_DEFAULT_EXERCISE_NAMES,
   PROGRAM,
   WEEK_DAYS,
@@ -36,7 +38,7 @@ export const EXERCISE_ORDER_STORAGE_KEY = 'harsh-gym-exercise-order-v1';
 export const PROGRAM_STORAGE_KEY = 'harsh-gym-program-v1';
 export const PREFERENCES_STORAGE_KEY = 'harsh-gym-preferences-v1';
 export const GYM_BACKUP_VERSION = 1 as const;
-export const PROGRAM_SCHEMA_VERSION = 19;
+export const PROGRAM_SCHEMA_VERSION = 20;
 const PREFERENCES_SCHEMA_VERSION = 1;
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -835,8 +837,8 @@ function reconcileProgramWithDefaults(
 /**
  * Bring a program saved under an older schema up to the current default.
  * v7 and v9 were full resets; v10–v17 preserved weekday additions; v18 replaced
- * the weekday split with the date-anchored CBL/SARMS cycle; v19 matches the
- * sessions to the Mon-Sat calendar and adds the Sunday walk and abs day.
+ * the weekday split with the date-anchored cycle; v19 added the Sunday walk
+ * and abs day; v20 installs the five-session Upper/Lower split.
  * Logged sets are untouched.
  */
 export function upgradeProgram(program: ProgramByDay, fromVersion: number): ProgramByDay {
@@ -1053,20 +1055,25 @@ export function parseGymBackup(payload: unknown): GymBackup | null {
 
   const backupDays = SESSION_IDS.every((day) => Array.isArray(backupProgram[day]))
     ? SESSION_IDS
-    : WEEK_DAYS.every((day) => Array.isArray(backupProgram[day]))
-      ? WEEK_DAYS
-      : null;
+    : LEGACY_SESSION_IDS.every((day) => Array.isArray(backupProgram[day]))
+      ? LEGACY_SESSION_IDS
+      : WEEK_DAYS.every((day) => Array.isArray(backupProgram[day]))
+        ? WEEK_DAYS
+        : null;
   if (!backupDays) {
     return null;
   }
+  const includedDays: ProgramDay[] = [
+    ...backupDays,
+    ...(Array.isArray(backupProgram['Walk + Abs']) ? [REST_DAY_SESSION] : []),
+  ];
 
   // Backups exported before the court-sport purge carry cardio entries. They
   // are stripped before validation so an old backup still imports cleanly
   // instead of being rejected wholesale. Weekday-keyed backups are accepted
-  // so historical logs still import; normalizeProgram then fills the live
-  // CBL/SARMS cycle in place of the retired split.
+  // so historical logs still import; normalizeProgram fills the live split.
   const scrubbedProgram = Object.fromEntries(
-    backupDays.map((day) => [
+    includedDays.map((day) => [
       day,
       (backupProgram[day] as unknown[]).filter((exercise) => !isCourtBackupExercise(exercise)),
     ]),
@@ -1075,7 +1082,7 @@ export function parseGymBackup(payload: unknown): GymBackup | null {
     Object.entries(backupLogs).map(([date, log]) => [date, scrubBackupLog(log)]),
   );
 
-  const programIsValid = backupDays.every((day) => {
+  const programIsValid = includedDays.every((day) => {
     const exercises = scrubbedProgram[day] as unknown[];
     const ids = new Set<string>();
     return exercises.every((exercise) => {

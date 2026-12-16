@@ -21,6 +21,7 @@ import {
 } from './exerciseLibrary';
 import { STRETCH_COACHING } from './stretchCoaching';
 import stretchAdditions from './stretchAdditions.json';
+import { PROGRAM, SESSION_IDS } from './program';
 
 const library = records as FreeExerciseRecord[];
 const guides = buildDiscoveryGuides(library);
@@ -97,6 +98,18 @@ describe('movement discovery', () => {
     );
     expect(resolvePersonalExerciseGuide('Supported Ankle Circles', library).recordId).toBe('Ankle_Circles');
     expect(resolvePersonalExerciseGuide('My custom movement', library).name).toBe('My custom movement');
+  });
+
+  it('resolves the split lifts to strength guides', () => {
+    for (const session of SESSION_IDS) {
+      for (const exercise of PROGRAM[session].filter((entry) => entry.workoutLabel === session)) {
+        const guide = resolvePersonalExerciseGuide(exercise.name, library, 'strength');
+        expect(guide.family, exercise.name).toBe('strength');
+        expect(guide.recordId || guide.segments?.length || guide.instructions.length, exercise.name).toBeTruthy();
+      }
+    }
+    expect(resolvePersonalExerciseGuide('DB Romanian Deadlift', library).recordId).toBe('Stiff-Legged_Dumbbell_Deadlift');
+    expect(resolvePersonalExerciseGuide('Rope Pushdown', library).recordId).toBe('Triceps_Pushdown_-_Rope_Attachment');
   });
 });
 

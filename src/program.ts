@@ -1,4 +1,4 @@
-import type { Exercise, ExerciseKind, ExerciseTarget, ProgramDay, SessionId, Weekday } from './types';
+import type { Exercise, ExerciseKind, ExerciseTarget, LegacySessionId, ProgramDay, ScheduledSessionId, SessionId, Weekday } from './types';
 
 export const WEEK_DAYS: Weekday[] = [
   'Monday',
@@ -11,6 +11,14 @@ export const WEEK_DAYS: Weekday[] = [
 ];
 
 export const SESSION_IDS: SessionId[] = [
+  'Upper A',
+  'Lower A',
+  'Upper B',
+  'Lower B',
+  'Upper C',
+];
+
+export const LEGACY_SESSION_IDS: LegacySessionId[] = [
   'CBL R1',
   'SARMS R1',
   'CBL R2',
@@ -21,14 +29,15 @@ export const SESSION_IDS: SessionId[] = [
   'SARMS R4',
 ];
 
-/** Sunday on the weekly schedule. It has a template but is not in the rotation. */
+/** Walk and abs day on the weekly schedule; outside the training rotation. */
 export const REST_DAY_SESSION: SessionId = 'Walk + Abs';
-/** Every session with a template: the rotation, then the Sunday day. */
+/** Every editable session with a template. */
 export const PROGRAM_SESSION_IDS: SessionId[] = [...SESSION_IDS, REST_DAY_SESSION];
 
 export const CYCLE_LENGTH = SESSION_IDS.length;
+const LEGACY_CYCLE_LENGTH = LEGACY_SESSION_IDS.length;
 export const CYCLE_ANCHOR_DATE = '2026-11-21';
-export const CYCLE_ANCHOR_SESSION: SessionId = 'CBL R3';
+export const CYCLE_ANCHOR_SESSION: LegacySessionId = 'CBL R3';
 export const PROGRAM_TIME_ZONE = 'America/Chicago';
 export const PROGRAM_NOTES =
   'Work top to bottom. Leave 2-3 reps in the tank. Never go to failure.';
@@ -42,7 +51,7 @@ export function isSessionId(value: string): value is SessionId {
 }
 
 export function isProgramDay(value: string): value is ProgramDay {
-  return isSessionId(value) || isWeekday(value);
+  return isSessionId(value) || (LEGACY_SESSION_IDS as readonly string[]).includes(value) || isWeekday(value);
 }
 
 export function programDaySlug(day: string): string {
@@ -63,37 +72,45 @@ export function daysBetweenDateKeys(fromKey: string, toKey: string): number {
  * old daily cycle so logged history shows the session it was logged under.
  */
 export const WEEKLY_SCHEDULE_START = '2026-12-11';
+export const SPLIT_SCHEDULE_START = '2026-12-17';
 /** A Monday, and the session the Mon-Sat rotation starts from on that day. */
 export const WEEKLY_ANCHOR_DATE = '2026-12-14';
-export const WEEKLY_ANCHOR_SESSION: SessionId = 'CBL R4';
+export const WEEKLY_ANCHOR_SESSION: LegacySessionId = 'CBL R4';
 /** The Friday and Saturday before the first anchored week. */
-const WEEKLY_SCHEDULE_OVERRIDES: Readonly<Record<string, SessionId>> = {
+const WEEKLY_SCHEDULE_OVERRIDES: Readonly<Record<string, LegacySessionId>> = {
   '2026-12-11': 'SARMS R3',
   '2026-12-12': 'CBL R3',
 };
 
-function getDailyCycleSession(dateKey: string): SessionId {
-  const anchorIndex = SESSION_IDS.indexOf(CYCLE_ANCHOR_SESSION);
+function getDailyCycleSession(dateKey: string): LegacySessionId {
+  const anchorIndex = LEGACY_SESSION_IDS.indexOf(CYCLE_ANCHOR_SESSION);
   const offset = daysBetweenDateKeys(CYCLE_ANCHOR_DATE, dateKey);
-  const index = ((offset + anchorIndex) % CYCLE_LENGTH + CYCLE_LENGTH) % CYCLE_LENGTH;
-  return SESSION_IDS[index];
+  const index = ((offset + anchorIndex) % LEGACY_CYCLE_LENGTH + LEGACY_CYCLE_LENGTH) % LEGACY_CYCLE_LENGTH;
+  return LEGACY_SESSION_IDS[index];
 }
 
-/** Sundays on the weekly schedule are a walk and abs, not a rotation session. */
+/** Walk and abs days on the calendar schedule. */
 export function isScheduleRestDay(dateKey: string): boolean {
   if (dateKey < WEEKLY_SCHEDULE_START) {
     return false;
   }
   const offset = daysBetweenDateKeys(WEEKLY_ANCHOR_DATE, dateKey);
+  if (dateKey >= SPLIT_SCHEDULE_START) {
+    const weekday = ((offset % 7) + 7) % 7;
+    return weekday === 2 || weekday === 6;
+  }
   return ((offset % 7) + 7) % 7 === 6;
 }
 
 /**
- * Map a calendar date key to its CBL/SARMS session. Before WEEKLY_SCHEDULE_START
- * the 8-session cycle advanced every day. From then on it advances one session
- * per Monday-Saturday day. Sunday is REST_DAY_SESSION and does not advance it.
+ * Resolve a calendar date. Earlier dates retain the historical daily and
+ * Monday-Saturday cycles; the split uses a fixed weekday map from its start.
  */
-export function getSessionForDate(dateKey: string): SessionId {
+export function getSessionForDate(dateKey: string): ScheduledSessionId {
+  if (dateKey >= SPLIT_SCHEDULE_START) {
+    const weekday = ((daysBetweenDateKeys(WEEKLY_ANCHOR_DATE, dateKey) % 7) + 7) % 7;
+    return (['Lower B', 'Upper C', REST_DAY_SESSION, 'Upper A', 'Lower A', 'Upper B', REST_DAY_SESSION] as SessionId[])[weekday];
+  }
   if (dateKey < WEEKLY_SCHEDULE_START) {
     return getDailyCycleSession(dateKey);
   }
@@ -111,8 +128,8 @@ export function getSessionForDate(dateKey: string): SessionId {
   const weeks = Math.floor(offset / 7);
   const dayOfWeek = offset - weeks * 7;
   const trainingDays = weeks * 6 + Math.min(dayOfWeek, 5);
-  const anchorIndex = SESSION_IDS.indexOf(WEEKLY_ANCHOR_SESSION);
-  return SESSION_IDS[((trainingDays + anchorIndex) % CYCLE_LENGTH + CYCLE_LENGTH) % CYCLE_LENGTH];
+  const anchorIndex = LEGACY_SESSION_IDS.indexOf(WEEKLY_ANCHOR_SESSION);
+  return LEGACY_SESSION_IDS[((trainingDays + anchorIndex) % LEGACY_CYCLE_LENGTH + LEGACY_CYCLE_LENGTH) % LEGACY_CYCLE_LENGTH];
 }
 
 export function isStretchSectionLabel(label: string | undefined): boolean {
@@ -187,6 +204,8 @@ const WALK_TARGET: ExerciseTarget = { sets: 1, restSeconds: 0 };
 const HYPERTROPHY_TARGET: ExerciseTarget = { sets: 3, repMin: 10, repMax: 15, restSeconds: 60 };
 /** Compound presses, pulls, and dips: heavier loads with full rest. */
 const STRENGTH_TARGET: ExerciseTarget = { sets: 4, repMin: 6, repMax: 10, restSeconds: 120 };
+export const SPLIT_TARGET: ExerciseTarget = { sets: 2, repMin: 8, repMax: 12, restSeconds: STRENGTH_TARGET.restSeconds };
+export const PUMP_TARGET: ExerciseTarget = { sets: 2, repMin: 12, repMax: 15, restSeconds: HYPERTROPHY_TARGET.restSeconds };
 const TRICEPS_7X7_TARGET: ExerciseTarget = { sets: 7, repMin: 7, repMax: 7, restSeconds: 60 };
 
 function buildWorkoutBlock(
@@ -341,7 +360,7 @@ function sessionStretch(): ProgramEntry[] {
   return stretchBlock(1, STRETCH_ROUTINE);
 }
 
-function sessionLifts(session: SessionId, entries: Array<Omit<ProgramEntry, 'workoutBlock' | 'workoutLabel' | 'blockOrder'>>): ProgramEntry[] {
+function sessionLifts(session: ScheduledSessionId, entries: Array<Omit<ProgramEntry, 'workoutBlock' | 'workoutLabel' | 'blockOrder'>>): ProgramEntry[] {
   return buildWorkoutBlock(1, session, 2, entries);
 }
 
@@ -351,7 +370,7 @@ function sessionLifts(session: SessionId, entries: Array<Omit<ProgramEntry, 'wor
  * entries that older versions shipped, so devices that already store them are
  * migrated instead of stranded. V18 is the date-anchored CBL/SARMS cycle.
  */
-export const DEFAULT_PROGRAM: Record<SessionId, ProgramEntry[]> = {
+export const LEGACY_DEFAULT_PROGRAM: Partial<Record<ProgramDay, ProgramEntry[]>> = {
   'CBL R1': [
     ...sessionStretch(),
     ...sessionLifts('CBL R1', [
@@ -437,6 +456,63 @@ export const DEFAULT_PROGRAM: Record<SessionId, ProgramEntry[]> = {
       { slot: 8, name: 'Leg Raises', target: HYPERTROPHY_TARGET },
     ]),
   ],
+};
+
+export const DEFAULT_PROGRAM: Record<SessionId, ProgramEntry[]> = {
+  'Upper A': [
+    ...sessionStretch(),
+    ...sessionLifts('Upper A', [
+      { slot: 7, name: 'Flat Bench', target: SPLIT_TARGET },
+      { slot: 8, name: 'Low Row', target: SPLIT_TARGET },
+      { slot: 9, name: 'Dumbbell Shoulder Press', target: SPLIT_TARGET },
+      { slot: 10, name: 'Incline Curls', target: SPLIT_TARGET },
+      { slot: 11, name: 'Overhead Extension', target: SPLIT_TARGET },
+      { slot: 12, name: 'Leg Raises', target: HYPERTROPHY_TARGET },
+    ]),
+  ],
+  'Lower A': [
+    ...sessionStretch(),
+    ...sessionLifts('Lower A', [
+      { slot: 7, name: 'RDL', target: SPLIT_TARGET },
+      { slot: 8, name: 'Bulgarian Split Squat', target: SPLIT_TARGET },
+      { slot: 9, name: 'Goblet Squat', target: SPLIT_TARGET, extra: true },
+      { slot: 10, name: 'Calf Raises', target: CALF_TARGET, extra: true },
+      { slot: 11, name: 'Leg Raises', target: HYPERTROPHY_TARGET },
+    ]),
+  ],
+  'Upper B': [
+    ...sessionStretch(),
+    ...sessionLifts('Upper B', [
+      { slot: 7, name: 'Incline Bench', target: SPLIT_TARGET },
+      { slot: 8, name: 'Lat Pulldown', target: SPLIT_TARGET },
+      { slot: 9, name: 'Lateral Raises', target: SPLIT_TARGET },
+      { slot: 10, name: 'EZ Bar Curls', target: SPLIT_TARGET },
+      { slot: 11, name: 'Dips', target: SPLIT_TARGET },
+      { slot: 12, name: 'Back Extension + Incline Sit-Ups', target: HYPERTROPHY_TARGET },
+    ]),
+  ],
+  'Lower B': [
+    ...sessionStretch(),
+    ...sessionLifts('Lower B', [
+      { slot: 7, name: 'DB Romanian Deadlift', target: SPLIT_TARGET },
+      { slot: 8, name: 'Hip Thrust', target: SPLIT_TARGET },
+      { slot: 9, name: 'Lunges', target: SPLIT_TARGET },
+      { slot: 10, name: 'Tibialis Raise', target: CALF_TARGET, extra: true },
+      { slot: 11, name: 'Ab Roller', target: HYPERTROPHY_TARGET },
+    ]),
+  ],
+  'Upper C': [
+    ...sessionStretch(),
+    ...sessionLifts('Upper C', [
+      { slot: 7, name: 'Incline DB Press', target: PUMP_TARGET },
+      { slot: 8, name: 'Cable Row', target: PUMP_TARGET },
+      { slot: 9, name: 'Lateral Raises', target: PUMP_TARGET },
+      { slot: 10, name: 'Hammer Curl', target: PUMP_TARGET },
+      { slot: 11, name: 'Rope Pushdown', target: PUMP_TARGET },
+      { slot: 12, name: 'Ab Roller', target: HYPERTROPHY_TARGET },
+    ]),
+  ],
+  'Walk + Abs': LEGACY_DEFAULT_PROGRAM['Walk + Abs']!,
 };
 
 /**
@@ -1003,7 +1079,7 @@ const SHIPPED_DEFAULT_PROGRAM_V16: Record<Weekday, Record<number, string>> = {
 };
 
 /** Slots v18 introduced for the date-anchored CBL/SARMS cycle. */
-const SHIPPED_DEFAULT_PROGRAM_V18: Partial<Record<SessionId, Record<number, string>>> = {
+const SHIPPED_DEFAULT_PROGRAM_V18: Partial<Record<LegacySessionId, Record<number, string>>> = {
   'CBL R1': {
     1: 'Cat-Cow',
     2: 'Bird Dog',
@@ -1144,9 +1220,12 @@ export const SHIPPED_DEFAULT_EXERCISE_NAMES: ReadonlyMap<string, ReadonlySet<str
     }
   }
 
-  for (const session of SESSION_IDS) {
+  for (const session of LEGACY_SESSION_IDS) {
     for (const [slot, name] of Object.entries(SHIPPED_DEFAULT_PROGRAM_V18[session] ?? {})) {
       record(buildExerciseId(session, Number(slot)), name);
+    }
+    for (const entry of LEGACY_DEFAULT_PROGRAM[session] ?? []) {
+      record(buildExerciseId(session, entry.slot), entry.name);
     }
   }
 
@@ -1161,22 +1240,32 @@ export const SHIPPED_DEFAULT_EXERCISE_NAMES: ReadonlyMap<string, ReadonlySet<str
   return names;
 })();
 
-export const PROGRAM: Record<SessionId, Exercise[]> = PROGRAM_SESSION_IDS.reduce((program, day) => {
-  program[day] = DEFAULT_PROGRAM[day].map((entry) => {
-    const kind = entry.kind ?? inferExerciseKind(entry.name);
+function buildProgram<K extends ScheduledSessionId>(days: K[], defaults: Partial<Record<ProgramDay, ProgramEntry[]>>): Record<K, Exercise[]> {
+  return days.reduce((program, day) => {
+    program[day] = (defaults[day] ?? []).map((entry) => {
+      const kind = entry.kind ?? inferExerciseKind(entry.name);
 
-    return {
-      id: buildExerciseId(day, entry.slot),
-      day,
-      name: entry.name,
-      kind,
-      target: entry.target ? { ...entry.target } : createDefaultExerciseTarget(entry.name, kind),
-      ...(entry.workoutBlock ? { workoutBlock: entry.workoutBlock } : {}),
-      ...(entry.workoutLabel ? { workoutLabel: entry.workoutLabel } : {}),
-      ...(entry.blockOrder ? { blockOrder: entry.blockOrder } : {}),
-      ...(entry.extra ? { extra: true } : {}),
-    };
-  });
+      return {
+        id: buildExerciseId(day, entry.slot),
+        day,
+        name: entry.name,
+        kind,
+        target: entry.target ? { ...entry.target } : createDefaultExerciseTarget(entry.name, kind),
+        ...(entry.workoutBlock ? { workoutBlock: entry.workoutBlock } : {}),
+        ...(entry.workoutLabel ? { workoutLabel: entry.workoutLabel } : {}),
+        ...(entry.blockOrder ? { blockOrder: entry.blockOrder } : {}),
+        ...(entry.extra ? { extra: true } : {}),
+      };
+    });
 
-  return program;
-}, {} as Record<SessionId, Exercise[]>);
+    return program;
+  }, {} as Record<K, Exercise[]>);
+}
+
+export const PROGRAM = buildProgram(PROGRAM_SESSION_IDS, DEFAULT_PROGRAM);
+export const LEGACY_PROGRAM = buildProgram(LEGACY_SESSION_IDS, LEGACY_DEFAULT_PROGRAM);
+
+export function programExercisesForDate(dateKey: string, program: Partial<Record<SessionId, Exercise[]>> = PROGRAM): Exercise[] {
+  const session = getSessionForDate(dateKey);
+  return isSessionId(session) ? program[session] ?? PROGRAM[session] : LEGACY_PROGRAM[session];
+}

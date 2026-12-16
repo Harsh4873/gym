@@ -16,6 +16,8 @@ describe('getLoadType', () => {
     expect(getLoadType(exercise('Hack Squat'), {})).toBe('weighted');
     expect(getLoadType(exercise('Dips'), {})).toBe('bodyweight');
     expect(getLoadType(exercise('Leg Raises'), {})).toBe('bodyweight');
+    expect(getLoadType(exercise('Ab Roller'), {})).toBe('bodyweight');
+    expect(getLoadType(exercise('Tibialis Raise'), {})).toBe('bodyweight');
     expect(getLoadType(exercise('Back Extension + Incline Sit-Ups'), {})).toBe('bodyweight');
     expect(getLoadType(exercise('Pull-Ups'), {})).toBe('bodyweight');
     expect(getLoadType(exercise('Assisted Pull-Up Machine'), {})).toBe('weighted');

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { WorkoutPanel, buildCycleDays, parseAppHash, resolveDayExercises } from './App';
-import { PROGRAM, SESSION_IDS, getSessionForDate } from './program';
+import { PROGRAM, LEGACY_PROGRAM, LEGACY_SESSION_IDS, SESSION_IDS, getSessionForDate } from './program';
 import { createEmptyLog, DEFAULT_PREFERENCES } from './storage';
 import type { Exercise } from './types';
 import type { BoardLayout } from './layout';
@@ -68,22 +68,22 @@ describe('logbook board', () => {
 });
 
 describe('cycle strip', () => {
-  it('returns the 8 days of the cycle that holds the date, starting at the first session', () => {
+  it('returns the historical cycle that holds the date, starting at the first session', () => {
     const days = buildCycleDays('2026-11-21', {}, '2026-11-21', () => exercises);
-    expect(days).toHaveLength(SESSION_IDS.length);
-    expect(days[0].session).toBe(SESSION_IDS[0]);
-    expect(days.map((day) => day.session)).toEqual([...SESSION_IDS]);
+    expect(days).toHaveLength(LEGACY_SESSION_IDS.length);
+    expect(days[0].session).toBe(LEGACY_SESSION_IDS[0]);
+    expect(days.map((day) => day.session)).toEqual([...LEGACY_SESSION_IDS]);
     expect(days.some((day) => day.dateKey === '2026-11-21')).toBe(true);
-    expect(getSessionForDate(days[days.length - 1].dateKey)).toBe(SESSION_IDS[SESSION_IDS.length - 1]);
+    expect(getSessionForDate(days[days.length - 1].dateKey)).toBe(LEGACY_SESSION_IDS[LEGACY_SESSION_IDS.length - 1]);
   });
 
   it('skips Sundays on the weekly schedule and always holds the date', () => {
     const days = buildCycleDays('2026-12-22', {}, '2026-12-22', () => exercises);
     expect(days.map((day) => day.dateKey)).toEqual([
-      '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19',
-      '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24',
+      '2026-12-17', '2026-12-18', '2026-12-19',
+      '2026-12-21', '2026-12-22',
     ]);
-    expect(days[0].session).toBe('CBL R1');
+    expect(days.map((day) => day.session)).toEqual([...SESSION_IDS]);
 
     const firstWeek = buildCycleDays('2026-12-11', {}, '2026-12-11', () => exercises);
     expect(firstWeek[0].dateKey).toBe('2026-12-11');
@@ -100,12 +100,18 @@ describe('routes', () => {
 });
 
 describe('saved day plans after the switch to the weekly calendar', () => {
-  const stale = PROGRAM['CBL R1'];
-  const today = PROGRAM['SARMS R3'];
+  const stale = LEGACY_PROGRAM['CBL R1'];
+  const today = PROGRAM['Upper A'];
 
   it('shows the calendar session over a snapshot saved under another session', () => {
     const log = { ...createEmptyLog('2026-12-11'), exerciseSnapshot: stale };
     expect(resolveDayExercises('2026-12-11', log, today)).toEqual(today);
+  });
+
+  it('shows the split session over a stale legacy snapshot on its first date', () => {
+    const scheduled = PROGRAM['Upper A'];
+    const log = { ...createEmptyLog('2026-12-17'), exerciseSnapshot: stale };
+    expect(resolveDayExercises('2026-12-17', log, scheduled)).toEqual(scheduled);
   });
 
   it('keeps old exercises that already have logged work', () => {
@@ -122,7 +128,7 @@ describe('saved day plans after the switch to the weekly calendar', () => {
     const old = { ...createEmptyLog('2026-12-10'), exerciseSnapshot: stale };
     expect(resolveDayExercises('2026-12-10', old, today)).toBe(stale);
     const custom = [...today.slice(1)];
-    const matching = { ...createEmptyLog('2026-12-11'), exerciseSnapshot: custom };
-    expect(resolveDayExercises('2026-12-11', matching, today)).toBe(custom);
+    const matching = { ...createEmptyLog('2026-12-17'), exerciseSnapshot: custom };
+    expect(resolveDayExercises('2026-12-17', matching, today)).toBe(custom);
   });
 });

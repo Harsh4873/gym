@@ -69,6 +69,22 @@ function getSupplementalStretchImages(entry: { photoRecordId?: string; customIma
 }
 
 const CUSTOM_GUIDES: ExerciseGuide[] = [
+  {
+    id: 'custom:tibialis-raise',
+    name: 'Tibialis Raise',
+    source: 'custom',
+    family: 'strength',
+    category: 'strength',
+    equipment: 'wall',
+    primaryMuscles: ['calves'],
+    secondaryMuscles: [],
+    instructions: [
+      'Stand with your back against a wall and place your feet slightly forward.',
+      'Keep your heels planted as you lift your toes toward your shins.',
+      'Lower your toes with control and repeat.',
+    ],
+    images: [],
+  },
   ...stretchAdditions.map((entry): ExerciseGuide => ({
     id: `custom:${entry.id}`, name: entry.name, source: 'custom', family: 'stretch',
     category: entry.mode, level: ['couch', 'frog', 'supported-pigeon', 'ninety-ninety-front'].includes(entry.id) ? 'intermediate' : 'beginner',
@@ -141,6 +157,7 @@ const CUSTOM_GUIDE_ALIASES: Record<string, string> = {
 };
 
 const LIBRARY_ALIASES: Record<string, string> = {
+  'ab roller': 'Ab_Roller',
   'ab machine': 'Ab_Crunch_Machine',
   'ab rolls': 'Ab_Roller',
   'back extension': 'Hyperextensions_Back_Extensions',
@@ -149,8 +166,10 @@ const LIBRARY_ALIASES: Record<string, string> = {
   'bicep stretch': 'Standing_Biceps_Stretch',
   'cable fly': 'Flat_Bench_Cable_Flyes',
   'cable flyes': 'Flat_Bench_Cable_Flyes',
+  'cable row': 'Seated_Cable_Rows',
   'cable triceps pushdown': 'Triceps_Pushdown',
   'calf raise': 'Standing_Calf_Raises',
+  'calf raises': 'Standing_Calf_Raises',
   'chest stretch triceps stretch': 'Dynamic_Chest_Stretch',
   child: 'Childs_Pose',
   'child s pose': 'Childs_Pose',
@@ -158,10 +177,12 @@ const LIBRARY_ALIASES: Record<string, string> = {
   dips: 'Dips_-_Triceps_Version',
   'dumbbell bench press': 'Dumbbell_Bench_Press',
   'dumbbell shoulder press': 'Dumbbell_Shoulder_Press',
+  'db romanian deadlift': 'Stiff-Legged_Dumbbell_Deadlift',
   'doorway chest stretch': 'Dynamic_Chest_Stretch',
   'dynamic warm up': 'Worlds_Greatest_Stretch',
   'face away cable curls': 'High_Cable_Curls',
   'face pulls': 'Face_Pull',
+  'ez bar curls': 'EZ-Bar_Curl',
   'flat bench': 'Barbell_Bench_Press_-_Medium_Grip',
   'flat bench press': 'Barbell_Bench_Press_-_Medium_Grip',
   'flat db bench': 'Dumbbell_Bench_Press',
@@ -170,6 +191,7 @@ const LIBRARY_ALIASES: Record<string, string> = {
   'full body stretch': 'Worlds_Greatest_Stretch',
   'glute bridge': 'Butt_Lift_Bridge',
   'glute bridges': 'Butt_Lift_Bridge',
+  'goblet squat': 'Goblet_Squat',
   'hack squat': 'Hack_Squat',
   'hammer curl': 'Hammer_Curls',
   'hammer curls': 'Hammer_Curls',
@@ -179,6 +201,7 @@ const LIBRARY_ALIASES: Record<string, string> = {
   'incline curls': 'Alternate_Incline_Dumbbell_Curl',
   'incline bench': 'Incline_Dumbbell_Press',
   'incline db': 'Incline_Dumbbell_Press',
+  'incline db press': 'Incline_Dumbbell_Press',
   'incline db row': 'Dumbbell_Incline_Row',
   'incline dumbbell row': 'Dumbbell_Incline_Row',
   'incline dumbbell press': 'Incline_Dumbbell_Press',
@@ -192,6 +215,7 @@ const LIBRARY_ALIASES: Record<string, string> = {
   'leg press': 'Leg_Press',
   'leg raises': 'Flat_Bench_Lying_Leg_Raise',
   'low row': 'Seated_Cable_Rows',
+  lunges: 'Dumbbell_Lunges',
   'machine chest': 'Machine_Bench_Press',
   'machine chest press': 'Machine_Bench_Press',
   'military press': 'Standing_Military_Press',
@@ -203,6 +227,8 @@ const LIBRARY_ALIASES: Record<string, string> = {
   'push ups': 'Pushups',
   'rear delt fly': 'Cable_Rear_Delt_Fly',
   'reverse lunge': 'Dumbbell_Rear_Lunge',
+  rdl: 'Romanian_Deadlift',
+  'rope pushdown': 'Triceps_Pushdown_-_Rope_Attachment',
   'reverse lunges': 'Dumbbell_Rear_Lunge',
   'cross body shoulder stretch': 'Shoulder_Stretch',
   'seated calf raise': 'Seated_Calf_Raise',

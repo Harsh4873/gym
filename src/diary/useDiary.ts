@@ -11,7 +11,6 @@ import type {
   ExerciseSet,
   LogsByDate,
   Preferences,
-  SessionId,
   WorkoutLog,
 } from '../types';
 import { bodyWeightOn, formatLoggedSet, getLoadType, loadTypeKey, setLoadVolume } from './bodyweight';
@@ -210,7 +209,7 @@ export function useDiary(options: UseDiaryOptions) {
     }
   }, [now, rest]);
 
-  const session: SessionId = getSessionForDate(selectedDate);
+  const session = getSessionForDate(selectedDate);
   const log: WorkoutLog = useMemo(() => normalizeLog(selectedDate, logs[selectedDate]), [logs, selectedDate]);
   const exercises = useMemo(() => getExercises(selectedDate), [getExercises, selectedDate]);
   const bodyWeight = useMemo(() => bodyWeightOn(selectedDate, logs), [logs, selectedDate]);

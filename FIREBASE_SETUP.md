@@ -2,6 +2,8 @@
 
 Gym continues to work from local browser storage when Firebase is unavailable or not configured. Firebase adds authenticated cross-device synchronization; GitHub Pages remains the host.
 
+Program schema v20 syncs the five-session Upper/Lower split. Earlier logged sessions retain their exercise snapshots.
+
 ## Firebase project
 
 1. Create or select a Firebase project and register a Web app.
