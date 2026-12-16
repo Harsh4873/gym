@@ -1,158 +1,94 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getWorkoutSectionOrder, listWorkoutSectionLabels, moveStretchToMorning, PROGRAM, PROGRAM_SESSION_IDS, SESSION_IDS, WEEK_DAYS } from './program';
-import { createGymBackup, DEFAULT_PREFERENCES, normalizeLog, normalizePreferences, normalizeProgram, loadProgram, parseGymBackup, PROGRAM_STORAGE_KEY, STORAGE_KEY, upgradeProgram } from './storage';
-import type { Exercise, ProgramByDay, Weekday } from './types';
+import { LEGACY_PROGRAM, LEGACY_SESSION_IDS, moveStretchToMorning, PROGRAM, PROGRAM_SESSION_IDS, SESSION_IDS, WEEK_DAYS, listWorkoutSectionLabels } from './program';
+import { createGymBackup, DEFAULT_PREFERENCES, normalizeLog, normalizePreferences, normalizeProgram, loadProgram, parseGymBackup, PROGRAM_SCHEMA_VERSION, PROGRAM_STORAGE_KEY, STORAGE_KEY, upgradeProgram } from './storage';
+import type { Exercise, Weekday } from './types';
 
-const LEGACY_WEEKDAYS: Weekday[] = [...WEEK_DAYS];
+afterEach(() => vi.unstubAllGlobals());
 
-function weekdayProgramFromSessions(): Record<Weekday, Exercise[]> {
-  const sourceDays: Weekday[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+function weekdayProgram(): Record<Weekday, Exercise[]> {
   const program = {} as Record<Weekday, Exercise[]>;
-  sourceDays.forEach((day, index) => {
-    const session = SESSION_IDS[index];
-    program[day] = PROGRAM[session].map((exercise) => ({
-      ...exercise,
-      id: `${day.toLowerCase()}-${exercise.id.split('-').pop()}`,
-      day,
-      workoutLabel: exercise.workoutLabel === 'Stretch' ? 'Morning Stretch' : exercise.workoutLabel,
+  WEEK_DAYS.forEach((day, index) => {
+    program[day] = LEGACY_PROGRAM[LEGACY_SESSION_IDS[index]].map((exercise) => ({
+      ...exercise, id: `${day.toLowerCase()}-${exercise.id.split('-').pop()}`, day,
     }));
   });
   return program;
 }
 
-function eveningProgram(): ProgramByDay {
-  const program = structuredClone(PROGRAM);
-  for (const session of SESSION_IDS) {
-    const lastBlock = Math.max(...program[session].map(getWorkoutSectionOrder));
-    program[session] = program[session].map((exercise) => ({
-      ...exercise,
-      workoutLabel: exercise.workoutLabel === 'Stretch' ? 'Stretch' : exercise.workoutLabel,
-      blockOrder: exercise.workoutLabel === 'Stretch' ? lastBlock : getWorkoutSectionOrder(exercise) - 1,
-    })).sort((a, b) => getWorkoutSectionOrder(a) - getWorkoutSectionOrder(b));
-  }
-  return program;
-}
-
-afterEach(() => vi.unstubAllGlobals());
-
-describe('CBL/SARMS program migration', () => {
-  it('replaces a saved weekday split with the 8-day cycle while leaving logs untouched', () => {
-    const weekdayProgram = weekdayProgramFromSessions();
-    const mondayBench = weekdayProgram.Monday.find((exercise) => /bench/i.test(exercise.name))!;
-    mondayBench.name = 'Custom Bench';
-    weekdayProgram.Monday.push({ ...mondayBench, id: 'monday-custom-test', name: 'Custom exercise' });
-    const snapshot = weekdayProgram.Monday;
-    const logs = JSON.stringify({ '2026-09-07': { completed: ['monday-1'], exerciseSnapshot: snapshot } });
+describe('program migration', () => {
+  it('migrates a v19 stored cycle to the split, preserves Walk + Abs edits and leaves logs untouched', () => {
+    const oldProgram = { ...structuredClone(LEGACY_PROGRAM), 'Walk + Abs': structuredClone(PROGRAM['Walk + Abs']) };
+    const walk = oldProgram['Walk + Abs'];
+    walk[7] = { ...walk[7], name: 'Custom Abs', target: { sets: 4, repMin: 10, repMax: 15, restSeconds: 60 } };
+    const snapshot = oldProgram['CBL R1'];
+    const rawLogs = JSON.stringify({ '2026-12-16': { completed: [snapshot[6].id], exerciseSnapshot: snapshot } });
     const stored = new Map([
-      [PROGRAM_STORAGE_KEY, JSON.stringify({ version: 17, program: weekdayProgram })],
-      [STORAGE_KEY, logs],
+      [PROGRAM_STORAGE_KEY, JSON.stringify({ version: 19, program: oldProgram })],
+      [STORAGE_KEY, rawLogs],
     ]);
     vi.stubGlobal('window', { localStorage: {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: (key: string, value: string) => stored.set(key, value),
     } });
-
     const migrated = loadProgram();
-    expect(Object.keys(migrated)).toEqual([...PROGRAM_SESSION_IDS]);
-    expect(listWorkoutSectionLabels(migrated['CBL R3'])).toEqual(['Stretch', 'CBL R3']);
-    expect(migrated['CBL R1'].map((exercise) => exercise.name)).toEqual(PROGRAM['CBL R1'].map((exercise) => exercise.name));
-    expect(Object.keys(migrated)).not.toContain('Monday');
-    expect(stored.get(STORAGE_KEY)).toBe(logs);
-    expect(JSON.parse(stored.get(PROGRAM_STORAGE_KEY)!).version).toBe(19);
+    expect(Object.keys(migrated)).toEqual(PROGRAM_SESSION_IDS);
+    for (const day of SESSION_IDS) expect(migrated[day]).toEqual(PROGRAM[day]);
+    expect(migrated['Walk + Abs'][7].name).toBe('Custom Abs');
+    expect(migrated['Walk + Abs'][7].target.sets).toBe(4);
+    expect(stored.get(STORAGE_KEY)).toBe(rawLogs);
+    expect(JSON.parse(stored.get(PROGRAM_STORAGE_KEY)!).version).toBe(PROGRAM_SCHEMA_VERSION);
     expect(loadProgram()).toEqual(migrated);
   });
 
-  it('moves a v18 program onto the calendar sessions and keeps personal edits', () => {
-    const v18 = structuredClone(PROGRAM) as Partial<ProgramByDay>;
-    delete v18['Walk + Abs'];
-    const lifts = (session: keyof ProgramByDay) => v18[session]!;
-    const incline = lifts('CBL R3').find((exercise) => exercise.id === 'cbl-r3-7')!;
-    v18['CBL R3'] = lifts('CBL R3')
-      .filter((exercise) => exercise.id !== 'cbl-r3-11' && exercise.id !== 'cbl-r3-12')
-      .map((exercise) => exercise.id === 'cbl-r3-9'
-        ? { ...exercise, target: { sets: 2, repMin: 10, repMax: 12, restSeconds: 90 } }
-        : exercise);
-    v18['CBL R3'].splice(7, 0, { ...incline, id: 'cbl-r3-8', name: 'Face Pulls', target: { sets: 3, repMin: 10, repMax: 15, restSeconds: 60 } });
-    v18['CBL R3'].push({ ...incline, id: 'cbl-r3-custom-x', name: 'Shrugs' });
-    v18['CBL R1'] = lifts('CBL R1').map((exercise) => exercise.id === 'cbl-r1-9'
-      ? { ...exercise, target: { sets: 4, repMin: 8, repMax: 10, restSeconds: 120 } }
-      : exercise);
-    v18['CBL R4'] = lifts('CBL R4').map((exercise) => exercise.id === 'cbl-r4-9'
-      ? { ...exercise, name: 'Pendulum Squat', target: { sets: 2, repMin: 10, repMax: 12, restSeconds: 90 } }
-      : exercise);
-
-    const upgraded = upgradeProgram(normalizeProgram(v18), 18);
-    const liftNames = (session: keyof ProgramByDay) => upgraded[session]
-      .filter((exercise) => exercise.workoutLabel !== 'Stretch')
-      .map((exercise) => exercise.name);
-
-    expect(liftNames('CBL R3')).toEqual(['Incline Bench', 'Cable Row', 'Bulgarian Split Squat', 'RDL', 'Leg Raises', 'Shrugs']);
-    expect(upgraded['CBL R3'].find((exercise) => exercise.id === 'cbl-r3-9')!.target.sets).toBe(3);
-    expect(upgraded['CBL R1'].find((exercise) => exercise.id === 'cbl-r1-9')!.target.sets).toBe(4);
-    expect(upgraded['CBL R4'].find((exercise) => exercise.id === 'cbl-r4-9')!.name).toBe('Pendulum Squat');
-    expect(liftNames('SARMS R4')[0]).toBe('Lateral Raises');
-    expect(liftNames('Walk + Abs')).toEqual(['Walk', 'Leg Raises']);
-    expect(upgradeProgram(upgraded, 18)).toEqual(upgraded);
-    expect(upgradeProgram(upgraded, 19)).toBe(upgraded);
+  it('replaces weekday and retired program days with current templates', () => {
+    const fromWeekdays = upgradeProgram(normalizeProgram(weekdayProgram()), 17);
+    const fromCycle = upgradeProgram(normalizeProgram(LEGACY_PROGRAM), 18);
+    expect(Object.keys(fromWeekdays)).toEqual(PROGRAM_SESSION_IDS);
+    expect(Object.keys(fromCycle)).toEqual(PROGRAM_SESSION_IDS);
+    expect(fromWeekdays['Upper A']).toEqual(PROGRAM['Upper A']);
+    expect(fromCycle['Lower B']).toEqual(PROGRAM['Lower B']);
+    expect(upgradeProgram(fromCycle, PROGRAM_SCHEMA_VERSION)).toBe(fromCycle);
   });
 
-  it('moves an existing workout to morning without mutating its snapshot or changing exercises', () => {
-    const snapshot = eveningProgram()['CBL R3'];
-    const original = structuredClone(snapshot);
-    const scheduled = moveStretchToMorning(snapshot);
-    expect(listWorkoutSectionLabels(scheduled)).toEqual(['Morning Stretch', 'CBL R3']);
-    expect(snapshot).toEqual(original);
-    expect(scheduled.map(({ id, name, target }) => ({ id, name, target })).sort((a, b) => a.id.localeCompare(b.id)))
-      .toEqual(original.map(({ id, name, target }) => ({ id, name, target })).sort((a, b) => a.id.localeCompare(b.id)));
-    expect(moveStretchToMorning(scheduled)).toEqual(scheduled);
-    expect(moveStretchToMorning(PROGRAM['CBL R3'])).toBe(PROGRAM['CBL R3']);
+  it('moves an older stretch block to morning without mutating its snapshot', () => {
+    const snapshot = LEGACY_PROGRAM['CBL R3'];
+    const evening = [...snapshot.slice(6), ...snapshot.slice(0, 6)];
+    const moved = moveStretchToMorning(evening);
+    expect(listWorkoutSectionLabels(moved)).toEqual(['Morning Stretch', 'CBL R3']);
+    expect(moved.map((entry) => entry.id).sort()).toEqual(snapshot.map((entry) => entry.id).sort());
+    expect(moveStretchToMorning(snapshot)).toBe(snapshot);
   });
 });
 
-describe('legacy stretch data', () => {
-  it('normalizes saved programs, log snapshots, and backups that still say mobility', () => {
-    const program = structuredClone(PROGRAM);
-    const exercise = program['SARMS R1'][0];
-    (exercise as { kind: string }).kind = 'mobility';
-    const normalized = normalizeProgram(program);
-    expect(normalized['SARMS R1'][0]).toMatchObject({ id: exercise.id, kind: 'stretch', target: exercise.target });
-
-    const date = '2026-09-28';
-    const log = normalizeLog(date, { exerciseSnapshot: [PROGRAM['SARMS R1'][0]] });
-    (log.exerciseSnapshot![0] as { kind: string }).kind = 'mobility';
-    expect(normalizeLog(date, log).exerciseSnapshot![0].kind).toBe('stretch');
-
+describe('legacy data and backups', () => {
+  it('normalizes old snapshot mobility entries and imports a current backup', () => {
+    const date = '2026-12-16';
+    const legacy = structuredClone(LEGACY_PROGRAM['CBL R1']);
+    (legacy[0] as { kind: string }).kind = 'mobility';
+    const log = normalizeLog(date, { exerciseSnapshot: legacy });
+    expect(log.exerciseSnapshot![0].kind).toBe('stretch');
+    expect(log.exerciseSnapshot![0].day).toBe('CBL R1');
     const backup = createGymBackup({ [date]: log }, PROGRAM, DEFAULT_PREFERENCES);
-    (backup.program['SARMS R1'][0] as { kind: string }).kind = 'mobility';
-    (backup.logs[date].exerciseSnapshot![0] as { kind: string }).kind = 'mobility';
     const imported = parseGymBackup(backup);
-    expect(imported).not.toBeNull();
-    expect(imported!.program['SARMS R1'][0].kind).toBe('stretch');
-    expect(imported!.logs[date].exerciseSnapshot![0].kind).toBe('stretch');
+    expect(imported?.logs[date].exerciseSnapshot).toEqual(log.exerciseSnapshot);
+    expect(Object.keys(imported!.program)).toEqual(PROGRAM_SESSION_IDS);
   });
 
-  it('imports a weekday-keyed backup without dropping its logs', () => {
-    const weekdayProgram = weekdayProgramFromSessions();
+  it('accepts old cycle and weekday backups while retaining log snapshots', () => {
     const date = '2026-09-28';
-    const log = normalizeLog(date, {
-      exerciseSnapshot: weekdayProgram.Friday,
-      completed: ['friday-18'],
-      details: { 'sunday-14': { exerciseName: 'Knee-to-Wall Ankle Mobility', sets: [] } },
-    });
-    const backup = {
-      version: 1 as const,
-      exportedAt: '2026-09-28T12:00:00.000Z',
-      logs: { [date]: log },
-      program: weekdayProgram,
-      preferences: DEFAULT_PREFERENCES,
-    };
-    const imported = parseGymBackup(backup);
-    expect(imported).not.toBeNull();
-    expect(imported!.logs[date].completed).toEqual(['friday-18']);
-    expect(imported!.logs[date].details['sunday-14'].exerciseName).toBe('Knee-to-Wall Ankle Stretch');
-    expect(Object.keys(imported!.program)).toEqual([...PROGRAM_SESSION_IDS]);
-    expect(imported!.program['CBL R3'].some((exercise) => exercise.name === 'Incline Bench')).toBe(true);
-    expect(Object.keys(imported!.program)).not.toEqual(expect.arrayContaining(LEGACY_WEEKDAYS));
+    const snapshot = LEGACY_PROGRAM['SARMS R1'];
+    const log = normalizeLog(date, { exerciseSnapshot: snapshot, completed: [snapshot[6].id] });
+    for (const oldProgram of [LEGACY_PROGRAM, weekdayProgram()]) {
+      const backup = {
+        version: 1, exportedAt: '2026-09-28T12:00:00.000Z',
+        logs: { [date]: log }, program: oldProgram, preferences: DEFAULT_PREFERENCES,
+      };
+      const imported = parseGymBackup(backup);
+      expect(imported).not.toBeNull();
+      expect(imported!.logs[date].exerciseSnapshot).toEqual(snapshot);
+      expect(Object.keys(imported!.program)).toEqual(PROGRAM_SESSION_IDS);
+      expect(imported!.program['Upper A']).toEqual(PROGRAM['Upper A']);
+    }
   });
 });
 

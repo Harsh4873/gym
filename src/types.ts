@@ -7,11 +7,17 @@ export type Weekday =
   | 'Saturday'
   | 'Sunday';
 
-/**
- * A program session: one of the 8 CBL/SARMS rotation days, or the Sunday walk
- * and abs day. Calendar weekdays are not sessions.
- */
+/** Editable sessions in the current program. */
 export type SessionId =
+  | 'Upper A'
+  | 'Lower A'
+  | 'Upper B'
+  | 'Lower B'
+  | 'Upper C'
+  | 'Walk + Abs';
+
+/** Retired sessions retained for dates and logged snapshots before the split. */
+export type LegacySessionId =
   | 'CBL R1'
   | 'SARMS R1'
   | 'CBL R2'
@@ -19,11 +25,12 @@ export type SessionId =
   | 'CBL R3'
   | 'SARMS R3'
   | 'CBL R4'
-  | 'SARMS R4'
-  | 'Walk + Abs';
+  | 'SARMS R4';
 
-/** Live program days are sessions. Historical log snapshots may still name a weekday. */
-export type ProgramDay = SessionId | Weekday;
+export type ScheduledSessionId = SessionId | LegacySessionId;
+
+/** Historical log snapshots may name retired sessions or weekdays. */
+export type ProgramDay = ScheduledSessionId | Weekday;
 
 export type TabId = 'week' | 'calendar' | 'milestones' | 'logbook' | 'search' | 'settings';
 

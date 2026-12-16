@@ -10,7 +10,7 @@ export interface BlockDefinition {
 
 export const LOGBOOK_BLOCKS: BlockDefinition[] = [
   { id: 'session', label: 'Session', required: true },
-  { id: 'cycle', label: '8-day cycle' },
+  { id: 'cycle', label: 'Training cycle' },
   { id: 'timer', label: 'Rest timer' },
   { id: 'exercises', label: 'Exercises', required: true },
   { id: 'notes', label: 'Notes' },

@@ -12,7 +12,7 @@ import {
   trainingCreditForLog,
 } from './App';
 import { normalizeLog } from './storage';
-import { getSessionForDate, PROGRAM } from './program';
+import { getSessionForDate, LEGACY_PROGRAM, PROGRAM } from './program';
 import { STORAGE_KEY } from './storage';
 import type { Exercise, WorkoutLog } from './types';
 
@@ -222,7 +222,7 @@ describe('weekly plan rollout', () => {
 
   it('replaces an empty stale snapshot with the current session and keeps updatedAt', () => {
     const updatedAt = '2026-10-12T08:00:00.000Z';
-    const todaySession = getSessionForDate('2026-10-12');
+    const todaySession = getSessionForDate('2026-10-12') as keyof typeof LEGACY_PROGRAM;
     const stored = stubStorage({
       [STORAGE_KEY]: JSON.stringify({
         version: 1,
@@ -246,7 +246,7 @@ describe('weekly plan rollout', () => {
     expect(logs['2026-10-12']?.updatedAt).toBe(updatedAt);
     expect(logs['2026-10-12']?.completed).toEqual([]);
     expect(logs['2026-10-12']?.exerciseSnapshot?.map((entry) => entry.id)).toEqual(
-      PROGRAM[todaySession].map((entry) => entry.id),
+      LEGACY_PROGRAM[todaySession].map((entry) => entry.id),
     );
     const saved = JSON.parse(stored.get(STORAGE_KEY) ?? '{}') as {
       logs: Record<string, { updatedAt: string }>;
@@ -289,14 +289,14 @@ describe('weekly plan rollout', () => {
 
   it('leaves storage alone when today already matches the template', () => {
     const updatedAt = '2026-10-12T08:00:00.000Z';
-    const todaySession = getSessionForDate('2026-10-12');
+    const todaySession = getSessionForDate('2026-10-12') as keyof typeof LEGACY_PROGRAM;
     const raw = JSON.stringify({
       version: 1,
       logs: {
         '2026-10-12': log({
           date: '2026-10-12',
           updatedAt,
-          exerciseSnapshot: PROGRAM[todaySession],
+          exerciseSnapshot: LEGACY_PROGRAM[todaySession],
         }),
       },
     });

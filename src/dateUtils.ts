@@ -1,4 +1,4 @@
-import { getSessionForDate, PROGRAM, PROGRAM_TIME_ZONE, WEEK_DAYS } from './program';
+import { programExercisesForDate, PROGRAM_TIME_ZONE, WEEK_DAYS } from './program';
 import type { Exercise, Weekday } from './types';
 
 export function toDateKey(date: Date): string {
@@ -8,7 +8,7 @@ export function toDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-/** Civil date in America/Chicago, used as the app's 'today' for the 8-day cycle. */
+/** Civil date in the program time zone. */
 export function getTodayDateKey(now = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: PROGRAM_TIME_ZONE,
@@ -52,7 +52,7 @@ export function getWeekday(date: Date): Weekday {
 }
 
 export function getExercisesForDate(dateKey: string): Exercise[] {
-  return PROGRAM[getSessionForDate(dateKey)];
+  return programExercisesForDate(dateKey);
 }
 
 export function formatDateLabel(dateKey: string): string {

@@ -16,6 +16,8 @@ const BODYWEIGHT_NAME = new RegExp(
     'crunch',
     'sit[- ]?ups?',
     'leg raises?',
+    'ab roller',
+    'tibialis raises?',
     'knee raises?',
     'toes to bar',
     'hanging',

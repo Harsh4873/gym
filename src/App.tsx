@@ -93,9 +93,11 @@ import {
 import {
   createDefaultExerciseTarget,
   getSessionForDate,
+  programExercisesForDate,
   getWorkoutSectionKey,
   getWorkoutSectionOrder,
   inferExerciseKind,
+  isSessionId,
   isStretchSectionLabel,
   moveStretchToMorning,
   orderExercisesForSession,
@@ -104,6 +106,9 @@ import {
   sectionFieldsForAddedExercise,
   PROGRAM_SESSION_IDS,
   SESSION_IDS,
+  LEGACY_SESSION_IDS,
+  REST_DAY_SESSION,
+  SPLIT_SCHEDULE_START,
   WEEKLY_SCHEDULE_START,
   isScheduleRestDay,
   WEEK_DAYS,
@@ -401,7 +406,7 @@ function applyExerciseOrder(exercises: Exercise[], orderedIds: string[]): Exerci
 }
 
 function getProgramExercisesForDate(dateKey: string, program: ProgramByDay): Exercise[] {
-  return program[getSessionForDate(dateKey)];
+  return programExercisesForDate(dateKey, program);
 }
 
 /**
@@ -1262,30 +1267,32 @@ interface CycleDay {
   volume: number;
 }
 
-/** The 8 days of the program cycle that contains dateKey, first session to last. */
+/** The training days of the current program cycle containing dateKey. */
 export function buildCycleDays(
   dateKey: string,
   logs: LogsByDate,
   todayKey: string,
   getExercises: GetExercisesForDate,
 ): CycleDay[] {
+  const rotation = dateKey >= SPLIT_SCHEDULE_START ? SESSION_IDS : LEGACY_SESSION_IDS;
   const previousDay = (key: string) => toDateKey(addDays(parseDateKey(key), -1));
   const nextDay = (key: string) => toDateKey(addDays(parseDateKey(key), 1));
-  // Walk back over training days to the first session of the rotation, but not
-  // across the switch to the weekly schedule, so the strip always holds dateKey.
+  // Walk back over training days to the first session of this schedule.
   let start = dateKey;
-  for (let step = 0; step < 14 && getSessionForDate(start) !== SESSION_IDS[0]; step += 1) {
+  for (let step = 0; step < 14 && getSessionForDate(start) !== rotation[0]; step += 1) {
     let previous = previousDay(start);
     while (isScheduleRestDay(previous)) {
       previous = previousDay(previous);
     }
-    if (dateKey >= WEEKLY_SCHEDULE_START && previous < WEEKLY_SCHEDULE_START) {
+    const scheduleStart = dateKey >= SPLIT_SCHEDULE_START ? SPLIT_SCHEDULE_START : WEEKLY_SCHEDULE_START;
+    if (dateKey >= scheduleStart && previous < scheduleStart) {
       break;
     }
     start = previous;
   }
   const keys: string[] = [];
-  for (let key = start; keys.length < SESSION_IDS.length; key = nextDay(key)) {
+  for (let key = start; keys.length < rotation.length; key = nextDay(key)) {
+    if (dateKey < SPLIT_SCHEDULE_START && key >= SPLIT_SCHEDULE_START) break;
     if (!isScheduleRestDay(key)) {
       keys.push(key);
     }
@@ -1995,7 +2002,7 @@ export function WorkoutPanel({
     <div className="cycle-card">
       <div className="block-title">
         <CalendarRange aria-hidden="true" />
-        <h3>8-day cycle</h3>
+        <h3>Training cycle</h3>
       </div>
       <div className="cycle-strip" role="group" aria-label="Days in this cycle">
         {cycle.map((day) => (
@@ -3741,8 +3748,8 @@ export function SearchView({
                   aria-pressed={selectedDay === day}
                   onClick={() => setSelectedDay(day)}
                 >
-                  <span>{day.startsWith('CBL') ? 'CBL' : 'SARMS'}</span>
-                  <small>{todaySession === day ? 'Today' : day.slice(-2)}</small>
+                  <span>{day === REST_DAY_SESSION ? 'Walk' : day.split(' ')[0]}</span>
+                  <small>{todaySession === day ? 'Today' : day === REST_DAY_SESSION ? 'Abs' : day.split(' ')[1]}</small>
                 </button>
               ))}
             </div>
@@ -3938,7 +3945,10 @@ function SettingsView({
   logbookStyle: LogbookStyle;
   setLogbookStyle: (style: LogbookStyle) => void;
 }) {
-  const [selectedProgramDay, setSelectedProgramDay] = useState<SessionId>(() => getSessionForDate(getTodayDateKey()));
+  const [selectedProgramDay, setSelectedProgramDay] = useState<SessionId>(() => {
+    const todaySession = getSessionForDate(getTodayDateKey());
+    return isSessionId(todaySession) ? todaySession : SESSION_IDS[0];
+  });
   const selectedProgramDayRef = useRef<HTMLButtonElement>(null);
   const [newWorkoutName, setNewWorkoutName] = useState('');
   const [newWorkoutKind, setNewWorkoutKind] = useState<ExerciseKind>('strength');
@@ -4145,7 +4155,7 @@ function SettingsView({
             <Target aria-hidden="true" />
             <h3>Weekly rhythm</h3>
           </div>
-          <p>Set a realistic number of finished sessions for each Monday-Sunday calendar week. The CBL/SARMS rotation moves one session per day, Monday to Saturday. Sunday is a walk and abs.</p>
+          <p>Set a realistic number of finished sessions for each Monday-Sunday calendar week. The Upper/Lower split runs five training days a week, with two walk and abs rest days.</p>
           <label className="settings-field">
             <span>Logbook style</span>
             <select
@@ -4586,7 +4596,7 @@ export default function App() {
       return;
     }
 
-    const templateExercise = program[session].find((exercise) => exercise.id === exerciseId);
+    const templateExercise = program[session]?.find((exercise) => exercise.id === exerciseId);
     if (!templateExercise) {
       return;
     }
@@ -4657,7 +4667,7 @@ export default function App() {
 
   const canRenameTemplateForDate: CanRenameTemplateForDate = (dateKey, exerciseId) => {
     const session = getSessionForDate(dateKey);
-    return program[session].some((exercise) => exercise.id === exerciseId);
+    return isSessionId(session) && program[session].some((exercise) => exercise.id === exerciseId);
   };
 
   const renameExerciseForDate: RenameExerciseForDate = (dateKey, exerciseId, name, scope) => {
@@ -4668,7 +4678,7 @@ export default function App() {
 
     const session = getSessionForDate(dateKey);
     if (scope === 'template') {
-      renameTemplateExercise(session, exerciseId, nextName, dateKey);
+      if (isSessionId(session)) renameTemplateExercise(session, exerciseId, nextName, dateKey);
       return;
     }
 
