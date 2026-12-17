@@ -3,13 +3,13 @@ import {
   inferExerciseKind,
   isProgramDay,
   isRetiredCourtSport,
+  isBannedAbExercise,
   LOWER_BODY_TARGET,
   LOWER_BODY_TARGET_V18,
   programDaySlug,
   PROGRAM_SESSION_IDS,
-  REST_DAY_SESSION,
   SESSION_IDS,
-  LEGACY_SESSION_IDS,
+  LEGACY_CYCLE_SESSION_IDS,
   SHIPPED_DEFAULT_EXERCISE_NAMES,
   PROGRAM,
   WEEK_DAYS,
@@ -38,7 +38,7 @@ export const EXERCISE_ORDER_STORAGE_KEY = 'harsh-gym-exercise-order-v1';
 export const PROGRAM_STORAGE_KEY = 'harsh-gym-program-v1';
 export const PREFERENCES_STORAGE_KEY = 'harsh-gym-preferences-v1';
 export const GYM_BACKUP_VERSION = 1 as const;
-export const PROGRAM_SCHEMA_VERSION = 20;
+export const PROGRAM_SCHEMA_VERSION = 21;
 const PREFERENCES_SCHEMA_VERSION = 1;
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -97,7 +97,8 @@ function isValidExerciseTarget(value: unknown, kind: ExerciseKind | 'mobility'):
   const optionalIntegerIsValid = (key: keyof ExerciseTarget, minimum: number, maximum: number) => {
     return value[key] === undefined || isIntegerInRange(value[key], minimum, maximum);
   };
-  const valuesAreValid =
+  const structureIsValid = value.setStructure === undefined || ['upper-drop', 'legs', 'standard'].includes(value.setStructure as string);
+  const valuesAreValid = structureIsValid &&
     optionalIntegerIsValid('sets', 1, 20) &&
     optionalIntegerIsValid('repMin', 1, 1000) &&
     optionalIntegerIsValid('repMax', 1, 1000) &&
@@ -284,12 +285,14 @@ function normalizeExerciseTarget(value: unknown, exerciseName: string, kind: Exe
   const repMin = normalizeInteger(source.repMin, 1, 1000);
   const repMax = normalizeInteger(source.repMax, 1, 1000);
   const restSeconds = normalizeInteger(source.restSeconds, 0, 1800);
+  const setStructure = source.setStructure === 'upper-drop' || source.setStructure === 'legs' || source.setStructure === 'standard' ? source.setStructure : defaults.setStructure;
   const normalizedSets = sets ?? defaults.sets;
   const normalizedRepMin = repMin ?? defaults.repMin;
   const normalizedRepMax = Math.max(repMax ?? defaults.repMax ?? 0, normalizedRepMin ?? 0) || undefined;
   const normalizedRestSeconds = restSeconds ?? defaults.restSeconds;
 
   return {
+    ...(setStructure ? { setStructure } : {}),
     ...(normalizedSets !== undefined ? { sets: normalizedSets } : {}),
     ...(normalizedRepMin !== undefined ? { repMin: normalizedRepMin } : {}),
     ...(normalizedRepMax !== undefined ? { repMax: normalizedRepMax } : {}),
@@ -732,7 +735,7 @@ export function normalizeProgram(value: unknown): ProgramByDay {
     const exercises = sourceExercises
       .map((exercise, index) => normalizeProgramExercise(day, exercise, index))
       .filter((exercise): exercise is ProgramByDay[SessionId][number] => {
-        if (!exercise || seenIds.has(exercise.id)) {
+        if (!exercise || isBannedAbExercise(exercise.name) || seenIds.has(exercise.id)) {
           return false;
         }
         seenIds.add(exercise.id);
@@ -766,6 +769,7 @@ export function normalizeProgram(value: unknown): ProgramByDay {
  */
 function sameTarget(left: ExerciseTarget, right: ExerciseTarget): boolean {
   return (
+    left.setStructure === right.setStructure &&
     left.sets === right.sets &&
     left.repMin === right.repMin &&
     left.repMax === right.repMax &&
@@ -826,7 +830,7 @@ function reconcileProgramWithDefaults(
     const customExercises = replaceTemplate
       ? []
       : storedProgram[day].filter((exercise) => {
-          return !defaultIds.has(exercise.id) && !SHIPPED_DEFAULT_EXERCISE_NAMES.has(exercise.id);
+          return !defaultIds.has(exercise.id) && !SHIPPED_DEFAULT_EXERCISE_NAMES.has(exercise.id) && !isBannedAbExercise(exercise.name);
         });
 
     program[day] = [...merged, ...customExercises.map((exercise) => ({ ...exercise, target: { ...exercise.target } }))];
@@ -838,7 +842,7 @@ function reconcileProgramWithDefaults(
  * Bring a program saved under an older schema up to the current default.
  * v7 and v9 were full resets; v10–v17 preserved weekday additions; v18 replaced
  * the weekday split with the date-anchored cycle; v19 added the Sunday walk
- * and abs day; v20 installs the five-session Upper/Lower split.
+ * and abs day; v20 installed the Upper/Lower split; v21 installs CBAT/LBSA.
  * Logged sets are untouched.
  */
 export function upgradeProgram(program: ProgramByDay, fromVersion: number): ProgramByDay {
@@ -1053,19 +1057,23 @@ export function parseGymBackup(payload: unknown): GymBackup | null {
     return null;
   }
 
+  const v20Days: ProgramDay[] = ['Upper A', 'Lower A', 'Upper B', 'Lower B', 'Upper C'];
+  const v18Days = LEGACY_CYCLE_SESSION_IDS;
   const backupDays = SESSION_IDS.every((day) => Array.isArray(backupProgram[day]))
     ? SESSION_IDS
-    : LEGACY_SESSION_IDS.every((day) => Array.isArray(backupProgram[day]))
-      ? LEGACY_SESSION_IDS
-      : WEEK_DAYS.every((day) => Array.isArray(backupProgram[day]))
-        ? WEEK_DAYS
-        : null;
+    : v20Days.every((day) => Array.isArray(backupProgram[day]))
+      ? v20Days
+      : v18Days.every((day) => Array.isArray(backupProgram[day]))
+        ? v18Days
+        : WEEK_DAYS.every((day) => Array.isArray(backupProgram[day]))
+          ? WEEK_DAYS
+          : null;
   if (!backupDays) {
     return null;
   }
   const includedDays: ProgramDay[] = [
     ...backupDays,
-    ...(Array.isArray(backupProgram['Walk + Abs']) ? [REST_DAY_SESSION] : []),
+    ...(Array.isArray(backupProgram['Walk + Abs']) ? ['Walk + Abs' as ProgramDay] : []),
   ];
 
   // Backups exported before the court-sport purge carry cardio entries. They

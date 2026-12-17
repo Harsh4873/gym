@@ -9,12 +9,13 @@ export type Weekday =
 
 /** Editable sessions in the current program. */
 export type SessionId =
-  | 'Upper A'
-  | 'Lower A'
-  | 'Upper B'
-  | 'Lower B'
-  | 'Upper C'
-  | 'Walk + Abs';
+  | 'Mon CBAT'
+  | 'Tue LBSA'
+  | 'Wed CBTS'
+  | 'Thu LBSA'
+  | 'Fri CBAT'
+  | 'Dec 18 Bridge'
+  | 'Rest / Walk / Badminton';
 
 /** Retired sessions retained for dates and logged snapshots before the split. */
 export type LegacySessionId =
@@ -25,7 +26,13 @@ export type LegacySessionId =
   | 'CBL R3'
   | 'SARMS R3'
   | 'CBL R4'
-  | 'SARMS R4';
+  | 'SARMS R4'
+  | 'Upper A'
+  | 'Lower A'
+  | 'Upper B'
+  | 'Lower B'
+  | 'Upper C'
+  | 'Walk + Abs';
 
 export type ScheduledSessionId = SessionId | LegacySessionId;
 
@@ -42,7 +49,10 @@ export type WeightMode = 'bodyweight' | 'pounds';
 
 export type ExerciseKind = 'strength' | 'stretch';
 
+export type SetStructure = 'upper-drop' | 'legs' | 'standard';
+
 export interface ExerciseTarget {
+  setStructure?: SetStructure;
   sets?: number;
   repMin?: number;
   repMax?: number;

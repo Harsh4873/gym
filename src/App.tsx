@@ -97,6 +97,7 @@ import {
   getWorkoutSectionKey,
   getWorkoutSectionOrder,
   inferExerciseKind,
+  isBannedAbExercise,
   isSessionId,
   isStretchSectionLabel,
   moveStretchToMorning,
@@ -104,9 +105,14 @@ import {
   PROGRAM_NOTES,
   programDaySlug,
   sectionFieldsForAddedExercise,
+  swapOptions,
+  sessionDisplayLabel,
   PROGRAM_SESSION_IDS,
   SESSION_IDS,
-  LEGACY_SESSION_IDS,
+  LEGACY_CYCLE_SESSION_IDS,
+  NEW_SCHEDULE_START,
+  BRIDGE_SESSION,
+  WEEKLY_FIVE_DAY_START,
   REST_DAY_SESSION,
   SPLIT_SCHEDULE_START,
   WEEKLY_SCHEDULE_START,
@@ -128,13 +134,14 @@ import {
 } from './storage';
 import { useGymSync, type GymSyncController, type GymSyncStatus } from './useGymSync';
 import { ActionSheet, BlockBoard, ExerciseSheetLead, MiniRing, ProgressRing, Sparkline, useSheetHistory } from './board';
-import { buildPersonalRecords, collectExerciseSessions, heatmapWeeks, quickSetValues } from './insights';
+import { buildPersonalRecords, collectExerciseSessions, heatmapWeeks, quickSetValues, workingSets } from './insights';
 import { DEFAULT_LAYOUT, LOGBOOK_BLOCKS, loadLayout, saveLayout, type BlockId, type BoardLayout } from './layout';
 import { useSortable } from './useSortable';
 import type {
   DayStatus,
   Exercise,
   ExerciseKind,
+  ExerciseDetail,
   ExerciseSet,
   LogsByDate,
   Preferences,
@@ -431,7 +438,8 @@ export function resolveDayExercises(
   }
   const session = getSessionForDate(dateKey);
   if (snapshot.some((exercise) => exercise.day === session)) {
-    return snapshot;
+    // Keep a logged plan, but let an untouched saved plan follow the migrated calendar.
+    return dateKey < NEW_SCHEDULE_START || hasRecordedExerciseWork(log!) ? snapshot : programExercises;
   }
   const programIds = new Set(programExercises.map((exercise) => exercise.id));
   const loggedElsewhere = snapshot.filter((exercise) => {
@@ -696,7 +704,18 @@ function getExerciseTargetSummary(exercise: Exercise): string {
   const repMin = exercise.target.repMin;
   const repMax = exercise.target.repMax;
   const reps = repMin && repMax ? (repMin === repMax ? `${repMin} reps` : `${repMin}–${repMax} reps`) : 'quality reps';
-  return `${sets} sets · ${reps}${rest ? ` · ${rest}s rest` : ''}`;
+  const structure = exercise.target.setStructure;
+  const note = structure === 'upper-drop' ? '1 warmup · 1 main · 1 heavy + drop set'
+    : structure === 'legs' ? 'stop 1-2 reps shy of failure' : '';
+  return `${sets} sets · ${reps}${rest ? ` · ${rest}s rest` : ''}${note ? ` · ${note}` : ''}`;
+}
+
+function plannedExerciseDetail(log: WorkoutLog, exercise: Exercise): ExerciseDetail {
+  const stored = log.details[exercise.id];
+  const sets = stored ? [...stored.sets] : [createEmptyExerciseSet('planned-1')];
+  const targetSets = Math.max(1, exercise.target.sets ?? 1);
+  while (sets.length < targetSets) sets.push(createEmptyExerciseSet(`planned-${sets.length + 1}`));
+  return { ...(stored ?? { exerciseName: exercise.name }), sets };
 }
 
 function cloneExercises(exercises: Exercise[]): Exercise[] {
@@ -832,20 +851,21 @@ function getSetReps(set: ExerciseSet): number {
   return Number.isFinite(reps) && reps > 0 ? reps : 0;
 }
 
+function getWorkingLogDetails(log: WorkoutLog) {
+  const structureById = new Map(log.exerciseSnapshot?.map((exercise) => [exercise.id, exercise.target.setStructure]) ?? []);
+  return Object.entries(log.details).map(([id, detail]) => workingSets(detail.sets, structureById.get(id)));
+}
+
 function getLogSetCount(log: WorkoutLog): number {
-  return Object.values(log.details).reduce((total, detail) => total + detail.sets.filter(isSetFilled).length, 0);
+  return getWorkingLogDetails(log).reduce((total, sets) => total + sets.filter(isSetFilled).length, 0);
 }
 
 function getLogReps(log: WorkoutLog): number {
-  return Object.values(log.details).reduce((total, detail) => {
-    return total + detail.sets.reduce((setTotal, set) => setTotal + getSetReps(set), 0);
-  }, 0);
+  return getWorkingLogDetails(log).reduce((total, sets) => total + sets.reduce((sum, set) => sum + getSetReps(set), 0), 0);
 }
 
 function getLogVolume(log: WorkoutLog): number {
-  return Object.values(log.details).reduce((total, detail) => {
-    return total + detail.sets.reduce((setTotal, set) => setTotal + getSetVolume(set), 0);
-  }, 0);
+  return getWorkingLogDetails(log).reduce((total, sets) => total + sets.reduce((sum, set) => sum + getSetVolume(set), 0), 0);
 }
 
 /** Skipped days stay on the calendar as skipped and do not add pounds or reps to the totals. */
@@ -875,12 +895,12 @@ function previousDetailOnLog(log: WorkoutLog, exercise: Exercise) {
 function volumesForExercise(log: WorkoutLog, exercise: Exercise): number[] {
   const detailById = log.details[exercise.id];
   if (detailById && !isExerciseDetailEmpty(detailById)) {
-    return detailById.sets.map(getSetVolume);
+    return workingSets(detailById.sets, exercise.target.setStructure).map(getSetVolume);
   }
 
   return Object.values(log.details)
     .filter((detail) => exerciseNamesMatch(detail.exerciseName, exercise.name))
-    .flatMap((detail) => detail.sets.map(getSetVolume));
+    .flatMap((detail) => workingSets(detail.sets, exercise.target.setStructure).map(getSetVolume));
 }
 
 function earlierLogs(dateKey: string, logs: LogsByDate): Array<{ dateKey: string; log: WorkoutLog }> {
@@ -1252,7 +1272,7 @@ function WorkoutBlockHeading({
   return (
     <div className={`${className}${stretch ? ' morning-block' : ''}`}>
       <span>{stretch ? 'Start here' : order === 1 ? 'Start here' : `Then · Block ${order}`}</span>
-      <strong>{stretch && <Sun aria-hidden="true" />}{exercise.workoutLabel}</strong>
+      <strong>{stretch && <Sun aria-hidden="true" />}{sessionDisplayLabel(exercise.workoutLabel ?? '')}</strong>
       {stretch && <small>One round, then the lifts top to bottom.</small>}
     </div>
   );
@@ -1274,7 +1294,10 @@ export function buildCycleDays(
   todayKey: string,
   getExercises: GetExercisesForDate,
 ): CycleDay[] {
-  const rotation = dateKey >= SPLIT_SCHEDULE_START ? SESSION_IDS : LEGACY_SESSION_IDS;
+  const rotation = dateKey >= WEEKLY_FIVE_DAY_START ? SESSION_IDS
+    : dateKey >= NEW_SCHEDULE_START ? [BRIDGE_SESSION]
+      : dateKey >= SPLIT_SCHEDULE_START ? ['Upper A']
+        : LEGACY_CYCLE_SESSION_IDS;
   const previousDay = (key: string) => toDateKey(addDays(parseDateKey(key), -1));
   const nextDay = (key: string) => toDateKey(addDays(parseDateKey(key), 1));
   // Walk back over training days to the first session of this schedule.
@@ -1284,7 +1307,8 @@ export function buildCycleDays(
     while (isScheduleRestDay(previous)) {
       previous = previousDay(previous);
     }
-    const scheduleStart = dateKey >= SPLIT_SCHEDULE_START ? SPLIT_SCHEDULE_START : WEEKLY_SCHEDULE_START;
+    const scheduleStart = dateKey >= WEEKLY_FIVE_DAY_START ? WEEKLY_FIVE_DAY_START
+      : dateKey >= NEW_SCHEDULE_START ? NEW_SCHEDULE_START : dateKey >= SPLIT_SCHEDULE_START ? SPLIT_SCHEDULE_START : WEEKLY_SCHEDULE_START;
     if (dateKey >= scheduleStart && previous < scheduleStart) {
       break;
     }
@@ -1324,6 +1348,7 @@ export function WorkoutPanel({
   canRenameTemplate,
   onUpdate,
   onClear,
+  onSwap,
   onOpenExerciseGuide,
   layout = DEFAULT_LAYOUT,
   editingLayout = false,
@@ -1344,6 +1369,7 @@ export function WorkoutPanel({
   canRenameTemplate: (exerciseId: string) => boolean;
   onUpdate: (updater: (log: WorkoutLog) => WorkoutLog) => void;
   onClear: () => void;
+  onSwap?: (exercise: Exercise, alternative: Exercise) => void;
   onOpenExerciseGuide?: (name: string) => void;
   layout?: BoardLayout;
   editingLayout?: boolean;
@@ -1576,7 +1602,7 @@ export function WorkoutPanel({
 
   /** One tap on an empty set's number fills it and starts the rest timer. */
   const quickLogSet = (exercise: Exercise, setIndex: number, isStretch: boolean) => {
-    const detail = log.details[exercise.id] ?? createEmptyExerciseDetail();
+    const detail = plannedExerciseDetail(log, exercise);
     const set = detail.sets[setIndex];
     if (!set || isSetFilled(set)) {
       return;
@@ -1617,7 +1643,8 @@ export function WorkoutPanel({
 
   const updateExerciseSet = (exerciseId: string, setId: string, setPatch: Partial<ExerciseSet>) => {
     onUpdate((current) => {
-      const currentDetail = current.details[exerciseId] ?? createEmptyExerciseDetail();
+      const exercise = exercises.find((candidate) => candidate.id === exerciseId);
+      const currentDetail = exercise ? plannedExerciseDetail(current, exercise) : current.details[exerciseId] ?? createEmptyExerciseDetail();
       const nextSets = currentDetail.sets.map((set) => {
         if (set.id !== setId) {
           return set;
@@ -1651,7 +1678,8 @@ export function WorkoutPanel({
 
   const addExerciseSet = (exerciseId: string) => {
     onUpdate((current) => {
-      const currentDetail = current.details[exerciseId] ?? createEmptyExerciseDetail();
+      const exercise = exercises.find((candidate) => candidate.id === exerciseId);
+      const currentDetail = exercise ? plannedExerciseDetail(current, exercise) : current.details[exerciseId] ?? createEmptyExerciseDetail();
       const previousSet = currentDetail.sets[currentDetail.sets.length - 1];
       const nextSet = {
         ...createEmptyExerciseSet(createSetId()),
@@ -1676,11 +1704,14 @@ export function WorkoutPanel({
 
   const removeExerciseSet = (exerciseId: string, setId: string) => {
     onUpdate((current) => {
-      const currentDetail = current.details[exerciseId] ?? createEmptyExerciseDetail();
-      if (currentDetail.sets.length <= 1) {
-        return current;
-      }
-
+      const exercise = exercises.find((candidate) => candidate.id === exerciseId);
+      const currentDetail = exercise ? plannedExerciseDetail(current, exercise) : current.details[exerciseId] ?? createEmptyExerciseDetail();
+      const index = currentDetail.sets.findIndex((set) => set.id === setId);
+      if (index < 0) return current;
+      const targetSets = Math.max(1, exercise?.target.sets ?? 1);
+      const sets = index < targetSets
+        ? currentDetail.sets.map((set, setIndex) => setIndex === index ? createEmptyExerciseSet(set.id) : set)
+        : currentDetail.sets.filter((set) => set.id !== setId);
       return touchLog({
         ...current,
         details: {
@@ -1688,7 +1719,7 @@ export function WorkoutPanel({
           [exerciseId]: {
             ...currentDetail,
             exerciseName: getExerciseName(exerciseId),
-            sets: currentDetail.sets.filter((set) => set.id !== setId),
+            sets,
           },
         },
         daySkipped: false,
@@ -1914,8 +1945,10 @@ export function WorkoutPanel({
 
   const kindLabel = (exercise: Exercise) => (getExerciseKind(exercise) === 'stretch' ? 'stretch' : 'strength');
   const sheetExercise = sheetExerciseId ? exercises.find((exercise) => exercise.id === sheetExerciseId) ?? null : null;
-  const headline = log.daySkipped
-    ? 'Day skipped'
+  const headline = isScheduleRestDay(dateKey) && exercises.length === 0
+    ? 'Rest day'
+    : log.daySkipped
+      ? 'Day skipped'
     : sessionFinished
       ? 'Session finished'
       : sessionActive
@@ -1932,7 +1965,7 @@ export function WorkoutPanel({
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 6);
 
-  const primaryAction = checklistMode ? null : sessionActive ? (
+  const primaryAction = checklistMode || (isScheduleRestDay(dateKey) && exercises.length === 0) ? null : sessionActive ? (
     <button
       className="icon-text-button primary session-primary-action"
       type="button"
@@ -2225,7 +2258,7 @@ export function WorkoutPanel({
                     const completed = log.completed.includes(exercise.id);
                     const skipped = log.skipped.includes(exercise.id);
                     const collapsed = reorderMode || collapsedExerciseIds.includes(exercise.id);
-                    const detail = log.details[exercise.id] ?? createEmptyExerciseDetail();
+                    const detail = plannedExerciseDetail(log, exercise);
                     const exerciseKind = getExerciseKind(exercise);
                     const isStretch = exerciseKind === 'stretch';
                     const previous = previousByExerciseId.get(exercise.id);
@@ -2233,7 +2266,7 @@ export function WorkoutPanel({
                       ? formatSetSummary(previous.detail.sets, isStretch ? 'stretch' : 'strength')
                       : '';
                     const previousBest = previousBestByExerciseId.get(exercise.id) ?? 0;
-                    const currentBest = Math.max(0, ...detail.sets.map(getSetVolume));
+                    const currentBest = Math.max(0, ...workingSets(detail.sets, exercise.target.setStructure).map(getSetVolume));
                     const hasLocalPr = exerciseKind === 'strength' && currentBest > 0 && currentBest > previousBest;
                     const canUseLastSets = Boolean(previous && isExerciseDetailEmpty(detail));
                     const doneSets = detail.sets.filter(isSetFilled).length;
@@ -2270,6 +2303,16 @@ export function WorkoutPanel({
                                 )}
                               </span>
                               <span className="exercise-name-controls">
+                                {onSwap && swapOptions(exercise).length > 1 && !log.completed.includes(exercise.id) && !log.details[exercise.id]?.sets.some(isSetFilled) && (
+                                  <label className="exercise-swap-control">Swap
+                                  <select aria-label={`Swap ${exercise.name}`} value={exercise.id} onChange={(event) => {
+                                    const alternative = swapOptions(exercise).find((option) => option.id === event.target.value);
+                                    if (alternative) onSwap(exercise, alternative);
+                                  }}>
+                                    {swapOptions(exercise).map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+                                  </select>
+                                  </label>
+                                )}
                                 {!checklistMode && !reorderMode && (
                                   <button
                                     className="exercise-collapse-button"
@@ -2328,6 +2371,11 @@ export function WorkoutPanel({
                                       key={set.id}
                                       className={`set-row ${isStretch ? 'stretch-row' : ''} ${isSetFilled(set) ? 'filled' : ''}`}
                                     >
+                                      <span className="set-role">{exercise.target.setStructure === 'upper-drop'
+                                        ? ['Warmup', 'Main', 'Heavy', 'Drop'][setIndex] ?? `Set ${setIndex + 1}`
+                                        : exercise.target.setStructure === 'legs'
+                                          ? ['Warmup', 'Main', 'Heavy'][setIndex] ?? `Set ${setIndex + 1}`
+                                          : `Set ${setIndex + 1}`}</span>
                                       {isSetFilled(set) ? (
                                         <span className="set-index done" aria-label={`${isStretch ? 'Round' : 'Set'} ${setIndex + 1} logged`}>
                                           <Check aria-hidden="true" />
@@ -2388,7 +2436,7 @@ export function WorkoutPanel({
                                           )}
                                         />
                                       </label>
-                                      {detail.sets.length > 1 ? (
+                                      {(isSetFilled(set) || setIndex >= targetSets) ? (
                                         <button
                                           className="set-remove-button"
                                           type="button"
@@ -2885,6 +2933,7 @@ function LogbookView({
   canRenameTemplate,
   updateLog,
   clearLog,
+  onSwap,
 }: {
   logs: LogsByDate;
   preferences: Preferences;
@@ -2898,6 +2947,7 @@ function LogbookView({
   canRenameTemplate: CanRenameTemplateForDate;
   updateLog: (dateKey: string, updater: (log: WorkoutLog) => WorkoutLog) => void;
   clearLog: (dateKey: string) => void;
+  onSwap: (dateKey: string, exercise: Exercise, alternative: Exercise) => void;
 }) {
   const [layout, setLayout] = useState<BoardLayout>(() => loadLayout());
   const [editingLayout, setEditingLayout] = useState(false);
@@ -3007,6 +3057,7 @@ function LogbookView({
         canRenameTemplate={(exerciseId) => canRenameTemplate(selectedDate, exerciseId)}
         onUpdate={(updater) => updateLog(selectedDate, updater)}
         onClear={() => clearLog(selectedDate)}
+        onSwap={(exercise, alternative) => onSwap(selectedDate, exercise, alternative)}
         layout={layout}
         editingLayout={editingLayout}
         onLayoutChange={changeLayout}
@@ -3748,8 +3799,8 @@ export function SearchView({
                   aria-pressed={selectedDay === day}
                   onClick={() => setSelectedDay(day)}
                 >
-                  <span>{day === REST_DAY_SESSION ? 'Walk' : day.split(' ')[0]}</span>
-                  <small>{todaySession === day ? 'Today' : day === REST_DAY_SESSION ? 'Abs' : day.split(' ')[1]}</small>
+                  <span>{day === REST_DAY_SESSION ? 'Rest' : day.split(' ')[0]}</span>
+                  <small>{todaySession === day ? 'Today' : day === REST_DAY_SESSION ? 'Walk' : day.split(' ')[1]}</small>
                 </button>
               ))}
             </div>
@@ -3983,16 +4034,16 @@ function SettingsView({
       return next;
     });
     const nextName = name.trim();
-    if (!nextName) {
+    if (!nextName || isBannedAbExercise(nextName)) {
       return;
     }
     onRenameTemplate(selectedProgramDay, exerciseId, nextName);
   };
 
-  const targetDraftKey = (exerciseId: string, key: keyof Exercise['target']) =>
+  const targetDraftKey = (exerciseId: string, key: 'sets' | 'repMin' | 'repMax' | 'restSeconds') =>
     `${selectedProgramDay}:${exerciseId}:${key}`;
 
-  const shownTarget = (exercise: Exercise, key: keyof Exercise['target']) => {
+  const shownTarget = (exercise: Exercise, key: 'sets' | 'repMin' | 'repMax' | 'restSeconds') => {
     const draft = targetDrafts[targetDraftKey(exercise.id, key)];
     if (draft !== undefined) {
       return draft;
@@ -4001,7 +4052,7 @@ function SettingsView({
     return stored === undefined ? '' : String(stored);
   };
 
-  const onTargetChange = (exerciseId: string, key: keyof Exercise['target'], value: string) => {
+  const onTargetChange = (exerciseId: string, key: 'sets' | 'repMin' | 'repMax' | 'restSeconds', value: string) => {
     const draftKey = targetDraftKey(exerciseId, key);
     if (!value.trim() || !Number.isFinite(Number(value))) {
       setTargetDrafts((current) => ({ ...current, [draftKey]: value }));
@@ -4019,7 +4070,7 @@ function SettingsView({
     updateWorkoutTarget(exerciseId, key, value);
   };
 
-  const onTargetBlur = (exerciseId: string, key: keyof Exercise['target']) => {
+  const onTargetBlur = (exerciseId: string, key: 'sets' | 'repMin' | 'repMax' | 'restSeconds') => {
     const draftKey = targetDraftKey(exerciseId, key);
     setTargetDrafts((current) => {
       if (!(draftKey in current)) {
@@ -4044,10 +4095,10 @@ function SettingsView({
 
   const updateWorkoutTarget = (
     exerciseId: string,
-    key: keyof Exercise['target'],
+    key: 'sets' | 'repMin' | 'repMax' | 'restSeconds',
     value: string,
   ) => {
-    const limits: Record<keyof Exercise['target'], [number, number]> = {
+    const limits: Record<'sets' | 'repMin' | 'repMax' | 'restSeconds', [number, number]> = {
       sets: [1, 20],
       repMin: [1, 1000],
       repMax: [1, 1000],
@@ -4084,7 +4135,7 @@ function SettingsView({
 
   const addWorkout = () => {
     const name = newWorkoutName.trim();
-    if (!name) {
+    if (!name || isBannedAbExercise(name)) {
       return;
     }
 
@@ -4155,7 +4206,7 @@ function SettingsView({
             <Target aria-hidden="true" />
             <h3>Weekly rhythm</h3>
           </div>
-          <p>Set a realistic number of finished sessions for each Monday-Sunday calendar week. The Upper/Lower split runs five training days a week, with two walk and abs rest days.</p>
+          <p>Set a realistic number of finished sessions for each Monday-Sunday calendar week. The CBAT/LBSA plan runs Monday to Friday. Saturday and Sunday are rest, walk, or badminton days.</p>
           <label className="settings-field">
             <span>Logbook style</span>
             <select
@@ -4313,7 +4364,7 @@ function SettingsView({
           <div className="program-editor-head">
             <div className="section-title">
               <ListChecks aria-hidden="true" />
-              <h3>{selectedProgramDay} template</h3>
+              <h3>{sessionDisplayLabel(selectedProgramDay)} template</h3>
             </div>
             <span>{dayWorkouts.length} saved</span>
           </div>
@@ -4592,7 +4643,7 @@ export default function App() {
     selectedWorkoutDate?: string,
   ) => {
     const nextName = name.trim();
-    if (!nextName) {
+    if (!nextName || isBannedAbExercise(nextName)) {
       return;
     }
 
@@ -4662,6 +4713,23 @@ export default function App() {
       });
 
       return next;
+    });
+  };
+
+  const swapExerciseForDate = (dateKey: string, exercise: Exercise, alternative: Exercise) => {
+    const session = getSessionForDate(dateKey);
+    if (!isSessionId(session) || exercise.day !== session || alternative.day !== session) return;
+    // Program holds the future default. A fresh day follows it; logged snapshots stay with their original IDs.
+    setProgram((current) => ({ ...current, [session]: current[session].map((item) => item.id === exercise.id ? alternative : item) }));
+    setLogs((current) => {
+      const existing = current[dateKey];
+      if (!existing?.exerciseSnapshot) return current;
+      const snapshot = existing.exerciseSnapshot;
+      if (!snapshot.some((item) => item.id === exercise.id)) return current;
+      return { ...current, [dateKey]: { ...existing,
+        exerciseSnapshot: snapshot.map((item) => item.id === exercise.id ? alternative : item),
+        updatedAt: new Date().toISOString(),
+      } };
     });
   };
 
@@ -4858,6 +4926,7 @@ export default function App() {
             clearLog={clearLog}
             library={exerciseLibrary}
             onShowGuide={setGuideExercise}
+            onSwap={swapExerciseForDate}
           />
         )}
         {activeTab === 'logbook' && logbookStyle === 'classic' && (
@@ -4874,6 +4943,7 @@ export default function App() {
             canRenameTemplate={canRenameTemplateForDate}
             updateLog={updateLog}
             clearLog={clearLog}
+            onSwap={swapExerciseForDate}
           />
         )}
         {activeTab === 'search' && (

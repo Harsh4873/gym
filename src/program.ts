@@ -11,36 +11,40 @@ export const WEEK_DAYS: Weekday[] = [
 ];
 
 export const SESSION_IDS: SessionId[] = [
-  'Upper A',
-  'Lower A',
-  'Upper B',
-  'Lower B',
-  'Upper C',
+  'Mon CBAT', 'Tue LBSA', 'Wed CBTS', 'Thu LBSA', 'Fri CBAT',
 ];
 
+export const LEGACY_CYCLE_SESSION_IDS: LegacySessionId[] = [
+  'CBL R1', 'SARMS R1', 'CBL R2', 'SARMS R2', 'CBL R3', 'SARMS R3', 'CBL R4', 'SARMS R4',
+];
 export const LEGACY_SESSION_IDS: LegacySessionId[] = [
-  'CBL R1',
-  'SARMS R1',
-  'CBL R2',
-  'SARMS R2',
-  'CBL R3',
-  'SARMS R3',
-  'CBL R4',
-  'SARMS R4',
+  ...LEGACY_CYCLE_SESSION_IDS, 'Upper A', 'Lower A', 'Upper B', 'Lower B', 'Upper C', 'Walk + Abs',
 ];
 
-/** Walk and abs day on the weekly schedule; outside the training rotation. */
-export const REST_DAY_SESSION: SessionId = 'Walk + Abs';
-/** Every editable session with a template. */
-export const PROGRAM_SESSION_IDS: SessionId[] = [...SESSION_IDS, REST_DAY_SESSION];
+export const BRIDGE_SESSION: SessionId = 'Dec 18 Bridge';
+export const REST_DAY_SESSION: SessionId = 'Rest / Walk / Badminton';
+export const PROGRAM_SESSION_IDS: SessionId[] = [...SESSION_IDS, BRIDGE_SESSION, REST_DAY_SESSION];
+
+export const SESSION_MUSCLE_LABELS: Partial<Record<SessionId, string>> = {
+  'Mon CBAT': 'Chest · Biceps · Abs · Triceps',
+  'Tue LBSA': 'Legs · Back · Shoulders · Abs',
+  'Wed CBTS': 'Chest · Biceps · Triceps · Shoulders',
+  'Thu LBSA': 'Legs · Back · Shoulders · Abs',
+  'Fri CBAT': 'Chest · Biceps · Abs · Triceps',
+  'Dec 18 Bridge': 'Chest · Back · Legs · Abs',
+};
+
+export function sessionDisplayLabel(session: string): string {
+  return SESSION_MUSCLE_LABELS[session as SessionId] ? `${session} · ${SESSION_MUSCLE_LABELS[session as SessionId]}` : session;
+}
 
 export const CYCLE_LENGTH = SESSION_IDS.length;
-const LEGACY_CYCLE_LENGTH = LEGACY_SESSION_IDS.length;
+const LEGACY_CYCLE_LENGTH = LEGACY_CYCLE_SESSION_IDS.length;
 export const CYCLE_ANCHOR_DATE = '2026-11-21';
 export const CYCLE_ANCHOR_SESSION: LegacySessionId = 'CBL R3';
 export const PROGRAM_TIME_ZONE = 'America/Chicago';
 export const PROGRAM_NOTES =
-  'Work top to bottom. Leave 2-3 reps in the tank. Never go to failure.';
+  'Upper: 1 warmup, 1 main, 1 heavy + drop set. Push the heavy and drop sets close to failure. Legs: stop 1-2 reps shy of failure for badminton. Abs: 3 sets of 10-15.';
 
 export function isWeekday(value: string): value is Weekday {
   return (WEEK_DAYS as readonly string[]).includes(value);
@@ -73,6 +77,8 @@ export function daysBetweenDateKeys(fromKey: string, toKey: string): number {
  */
 export const WEEKLY_SCHEDULE_START = '2026-12-11';
 export const SPLIT_SCHEDULE_START = '2026-12-17';
+export const NEW_SCHEDULE_START = '2026-12-18';
+export const WEEKLY_FIVE_DAY_START = '2026-12-21';
 /** A Monday, and the session the Mon-Sat rotation starts from on that day. */
 export const WEEKLY_ANCHOR_DATE = '2026-12-14';
 export const WEEKLY_ANCHOR_SESSION: LegacySessionId = 'CBL R4';
@@ -83,10 +89,10 @@ const WEEKLY_SCHEDULE_OVERRIDES: Readonly<Record<string, LegacySessionId>> = {
 };
 
 function getDailyCycleSession(dateKey: string): LegacySessionId {
-  const anchorIndex = LEGACY_SESSION_IDS.indexOf(CYCLE_ANCHOR_SESSION);
+  const anchorIndex = LEGACY_CYCLE_SESSION_IDS.indexOf(CYCLE_ANCHOR_SESSION);
   const offset = daysBetweenDateKeys(CYCLE_ANCHOR_DATE, dateKey);
   const index = ((offset + anchorIndex) % LEGACY_CYCLE_LENGTH + LEGACY_CYCLE_LENGTH) % LEGACY_CYCLE_LENGTH;
-  return LEGACY_SESSION_IDS[index];
+  return LEGACY_CYCLE_SESSION_IDS[index];
 }
 
 /** Walk and abs days on the calendar schedule. */
@@ -95,10 +101,12 @@ export function isScheduleRestDay(dateKey: string): boolean {
     return false;
   }
   const offset = daysBetweenDateKeys(WEEKLY_ANCHOR_DATE, dateKey);
-  if (dateKey >= SPLIT_SCHEDULE_START) {
+  if (dateKey >= WEEKLY_FIVE_DAY_START) {
     const weekday = ((offset % 7) + 7) % 7;
-    return weekday === 2 || weekday === 6;
+    return weekday >= 5;
   }
+  if (dateKey >= NEW_SCHEDULE_START) return dateKey === '2026-12-19' || dateKey === '2026-12-20';
+  if (dateKey >= SPLIT_SCHEDULE_START) return false;
   return ((offset % 7) + 7) % 7 === 6;
 }
 
@@ -107,16 +115,20 @@ export function isScheduleRestDay(dateKey: string): boolean {
  * Monday-Saturday cycles; the split uses a fixed weekday map from its start.
  */
 export function getSessionForDate(dateKey: string): ScheduledSessionId {
-  if (dateKey >= SPLIT_SCHEDULE_START) {
-    const weekday = ((daysBetweenDateKeys(WEEKLY_ANCHOR_DATE, dateKey) % 7) + 7) % 7;
-    return (['Lower B', 'Upper C', REST_DAY_SESSION, 'Upper A', 'Lower A', 'Upper B', REST_DAY_SESSION] as SessionId[])[weekday];
+  if (dateKey >= WEEKLY_FIVE_DAY_START) {
+    const weekday = ((daysBetweenDateKeys(WEEKLY_FIVE_DAY_START, dateKey) % 7) + 7) % 7;
+    return weekday >= 5 ? REST_DAY_SESSION : SESSION_IDS[weekday];
   }
+  if (dateKey >= NEW_SCHEDULE_START) {
+    return dateKey === NEW_SCHEDULE_START ? BRIDGE_SESSION : REST_DAY_SESSION;
+  }
+  if (dateKey === SPLIT_SCHEDULE_START) return 'Upper A';
   if (dateKey < WEEKLY_SCHEDULE_START) {
     return getDailyCycleSession(dateKey);
   }
 
   if (isScheduleRestDay(dateKey)) {
-    return REST_DAY_SESSION;
+    return 'Walk + Abs';
   }
 
   const override = WEEKLY_SCHEDULE_OVERRIDES[dateKey];
@@ -128,8 +140,8 @@ export function getSessionForDate(dateKey: string): ScheduledSessionId {
   const weeks = Math.floor(offset / 7);
   const dayOfWeek = offset - weeks * 7;
   const trainingDays = weeks * 6 + Math.min(dayOfWeek, 5);
-  const anchorIndex = LEGACY_SESSION_IDS.indexOf(WEEKLY_ANCHOR_SESSION);
-  return LEGACY_SESSION_IDS[((trainingDays + anchorIndex) % LEGACY_CYCLE_LENGTH + LEGACY_CYCLE_LENGTH) % LEGACY_CYCLE_LENGTH];
+  const anchorIndex = LEGACY_CYCLE_SESSION_IDS.indexOf(WEEKLY_ANCHOR_SESSION);
+  return LEGACY_CYCLE_SESSION_IDS[((trainingDays + anchorIndex) % LEGACY_CYCLE_LENGTH + LEGACY_CYCLE_LENGTH) % LEGACY_CYCLE_LENGTH];
 }
 
 export function isStretchSectionLabel(label: string | undefined): boolean {
@@ -141,6 +153,10 @@ export function isStretchSectionLabel(label: string | undefined): boolean {
  * program as cardio entries; the names are still recognised here so migrations
  * and log normalisation can strip them from data written by older versions.
  */
+export function isBannedAbExercise(name: string): boolean {
+  return /^(ab roller|dead bug|pallof press)$/i.test(name.trim());
+}
+
 export function isRetiredCourtSport(name: string): boolean {
   return /basketball|badminton/i.test(name);
 }
@@ -458,7 +474,7 @@ export const LEGACY_DEFAULT_PROGRAM: Partial<Record<ProgramDay, ProgramEntry[]>>
   ],
 };
 
-export const DEFAULT_PROGRAM: Record<SessionId, ProgramEntry[]> = {
+const V20_DEFAULT_PROGRAM: Record<'Upper A' | 'Lower A' | 'Upper B' | 'Lower B' | 'Upper C' | 'Walk + Abs', ProgramEntry[]> = {
   'Upper A': [
     ...sessionStretch(),
     ...sessionLifts('Upper A', [
@@ -498,7 +514,6 @@ export const DEFAULT_PROGRAM: Record<SessionId, ProgramEntry[]> = {
       { slot: 8, name: 'Hip Thrust', target: SPLIT_TARGET },
       { slot: 9, name: 'Lunges', target: SPLIT_TARGET },
       { slot: 10, name: 'Tibialis Raise', target: CALF_TARGET, extra: true },
-      { slot: 11, name: 'Ab Roller', target: HYPERTROPHY_TARGET },
     ]),
   ],
   'Upper C': [
@@ -509,11 +524,70 @@ export const DEFAULT_PROGRAM: Record<SessionId, ProgramEntry[]> = {
       { slot: 9, name: 'Lateral Raises', target: PUMP_TARGET },
       { slot: 10, name: 'Hammer Curl', target: PUMP_TARGET },
       { slot: 11, name: 'Rope Pushdown', target: PUMP_TARGET },
-      { slot: 12, name: 'Ab Roller', target: HYPERTROPHY_TARGET },
     ]),
   ],
   'Walk + Abs': LEGACY_DEFAULT_PROGRAM['Walk + Abs']!,
 };
+
+export const UPPER_DROP_TARGET: ExerciseTarget = { sets: 4, repMin: 8, repMax: 12, restSeconds: 90, setStructure: 'upper-drop' };
+export const LEGS_TARGET: ExerciseTarget = { sets: 3, repMin: 8, repMax: 12, restSeconds: 90, setStructure: 'legs' };
+export const ABS_TARGET: ExerciseTarget = { sets: 3, repMin: 10, repMax: 15, restSeconds: 60, setStructure: 'standard' };
+
+export const DEFAULT_PROGRAM: Record<SessionId, ProgramEntry[]> = {
+  'Mon CBAT': [...sessionStretch(), ...sessionLifts('Mon CBAT', [
+    { slot: 7, name: 'Flat Bench', target: UPPER_DROP_TARGET },
+    { slot: 8, name: 'Incline Curls', target: UPPER_DROP_TARGET },
+    { slot: 9, name: 'Rope Pushdown', target: UPPER_DROP_TARGET },
+    { slot: 10, name: 'Leg Raises', target: ABS_TARGET },
+  ])],
+  'Tue LBSA': [...sessionStretch(), ...sessionLifts('Tue LBSA', [
+    { slot: 7, name: 'Leg Press', target: LEGS_TARGET },
+    { slot: 8, name: 'Lat Pulldown', target: UPPER_DROP_TARGET },
+    { slot: 9, name: 'Dumbbell Shoulder Press', target: UPPER_DROP_TARGET },
+    { slot: 10, name: 'Incline Sit-Ups', target: ABS_TARGET },
+  ])],
+  'Wed CBTS': [...sessionStretch(), ...sessionLifts('Wed CBTS', [
+    { slot: 7, name: 'Incline DB Press', target: UPPER_DROP_TARGET },
+    { slot: 8, name: 'Face-Away Cable Curls', target: UPPER_DROP_TARGET },
+    { slot: 9, name: 'Overhead Extension', target: UPPER_DROP_TARGET },
+    { slot: 10, name: 'Lateral Raises', target: UPPER_DROP_TARGET },
+  ])],
+  'Thu LBSA': [...sessionStretch(), ...sessionLifts('Thu LBSA', [
+    { slot: 7, name: 'DB Romanian Deadlift', target: LEGS_TARGET },
+    { slot: 8, name: 'Cable Row', target: UPPER_DROP_TARGET },
+    { slot: 9, name: 'Face Pulls', target: UPPER_DROP_TARGET },
+    { slot: 10, name: 'Ab Machine', target: ABS_TARGET },
+  ])],
+  'Fri CBAT': [...sessionStretch(), ...sessionLifts('Fri CBAT', [
+    { slot: 7, name: 'Cable Flyes', target: UPPER_DROP_TARGET },
+    { slot: 8, name: 'Hammer Curls', target: UPPER_DROP_TARGET },
+    { slot: 9, name: 'Dips', target: UPPER_DROP_TARGET },
+    { slot: 10, name: 'Leg Raises', target: ABS_TARGET },
+  ])],
+  'Dec 18 Bridge': [...sessionStretch(), ...sessionLifts('Dec 18 Bridge', [
+    { slot: 7, name: 'Flat Bench', target: UPPER_DROP_TARGET },
+    { slot: 8, name: 'Lat Pulldown', target: UPPER_DROP_TARGET },
+    { slot: 9, name: 'Leg Press', target: LEGS_TARGET },
+    { slot: 10, name: 'Leg Raises', target: ABS_TARGET },
+  ])],
+  'Rest / Walk / Badminton': [],
+};
+
+/** Each option has its own permanent slot, so a swapped movement never inherits another movement's logged sets. */
+export const SWAP_GROUPS: Partial<Record<SessionId, ReadonlyArray<ReadonlyArray<{ slot: number; name: string; target: ExerciseTarget }>>>> = {
+  'Thu LBSA': [
+    [{ slot: 7, name: 'DB Romanian Deadlift', target: LEGS_TARGET }, { slot: 20, name: 'Hip Thrust', target: LEGS_TARGET }],
+    [{ slot: 9, name: 'Face Pulls', target: UPPER_DROP_TARGET }, { slot: 21, name: 'Dumbbell Shoulder Press', target: UPPER_DROP_TARGET }, { slot: 22, name: 'Lateral Raises', target: UPPER_DROP_TARGET }],
+  ],
+  'Tue LBSA': [[{ slot: 9, name: 'Dumbbell Shoulder Press', target: UPPER_DROP_TARGET }, { slot: 20, name: 'Lateral Raises', target: UPPER_DROP_TARGET }, { slot: 21, name: 'Face Pulls', target: UPPER_DROP_TARGET }]],
+  'Fri CBAT': [[{ slot: 9, name: 'Dips', target: UPPER_DROP_TARGET }, { slot: 20, name: 'Skullcrushers', target: UPPER_DROP_TARGET }]],
+};
+
+export function swapOptions(exercise: Exercise): Exercise[] {
+  if (!isSessionId(exercise.day)) return [];
+  const group = SWAP_GROUPS[exercise.day]?.find((options) => options.some((option) => buildExerciseId(exercise.day, option.slot) === exercise.id));
+  return group?.map((option) => ({ ...exercise, id: buildExerciseId(exercise.day, option.slot), name: option.name, target: { ...option.target } })) ?? [];
+}
 
 /**
  * Every id the default program has ever shipped, so a migration can tell three
@@ -1224,7 +1298,7 @@ export const SHIPPED_DEFAULT_EXERCISE_NAMES: ReadonlyMap<string, ReadonlySet<str
     for (const [slot, name] of Object.entries(SHIPPED_DEFAULT_PROGRAM_V18[session] ?? {})) {
       record(buildExerciseId(session, Number(slot)), name);
     }
-    for (const entry of LEGACY_DEFAULT_PROGRAM[session] ?? []) {
+    for (const entry of [...(LEGACY_DEFAULT_PROGRAM[session] ?? []), ...(V20_DEFAULT_PROGRAM[session as keyof typeof V20_DEFAULT_PROGRAM] ?? [])]) {
       record(buildExerciseId(session, entry.slot), entry.name);
     }
   }
@@ -1263,7 +1337,7 @@ function buildProgram<K extends ScheduledSessionId>(days: K[], defaults: Partial
 }
 
 export const PROGRAM = buildProgram(PROGRAM_SESSION_IDS, DEFAULT_PROGRAM);
-export const LEGACY_PROGRAM = buildProgram(LEGACY_SESSION_IDS, LEGACY_DEFAULT_PROGRAM);
+export const LEGACY_PROGRAM = buildProgram(LEGACY_SESSION_IDS, { ...LEGACY_DEFAULT_PROGRAM, ...V20_DEFAULT_PROGRAM });
 
 export function programExercisesForDate(dateKey: string, program: Partial<Record<SessionId, Exercise[]>> = PROGRAM): Exercise[] {
   const session = getSessionForDate(dateKey);

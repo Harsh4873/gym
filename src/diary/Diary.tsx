@@ -18,6 +18,7 @@ import {
 import { addDays, parseDateKey, startOfWeek, toDateKey } from '../dateUtils';
 import type { FreeExerciseRecord } from '../exerciseLibrary';
 import { isSetFilled } from '../insights';
+import { swapOptions, sessionDisplayLabel } from '../program';
 import type { Exercise, LogsByDate, Preferences, WorkoutLog } from '../types';
 import { bodyWeightHistory, draftNextSet, formatLoggedSet } from './bodyweight';
 import { buildHistory, formatClock, formatDay, targetLabel, useDiary } from './useDiary';
@@ -37,6 +38,7 @@ export interface DiaryProps {
   clearLog: (dateKey: string) => void;
   library: FreeExerciseRecord[];
   onShowGuide: (exercise: Exercise) => void;
+  onSwap: (dateKey: string, exercise: Exercise, alternative: Exercise) => void;
 }
 
 export function Diary(props: DiaryProps) {
@@ -51,7 +53,7 @@ export function Diary(props: DiaryProps) {
     <div className="dy">
       <header className="dy-head">
         <h1>Diary</h1>
-        <span>{formatDay(diary.selectedDate, diary.todayKey)} · {diary.session}</span>
+        <span>{formatDay(diary.selectedDate, diary.todayKey)} · {sessionDisplayLabel(diary.session)}</span>
       </header>
       <WeekStrip diary={diary} />
 
@@ -82,7 +84,7 @@ export function Diary(props: DiaryProps) {
             </header>
             <ul>
               {section.items.map((item) => (
-                <DiaryRow key={item.exercise.id} item={item} onOpen={() => setOpenId(item.exercise.id)} />
+                <DiaryRow key={item.exercise.id} item={item} onOpen={() => setOpenId(item.exercise.id)} onSwap={(alternative) => props.onSwap(diary.selectedDate, item.exercise, alternative)} />
               ))}
             </ul>
             <footer>
@@ -95,7 +97,7 @@ export function Diary(props: DiaryProps) {
       })}
 
       {!diary.log.daySkipped && diary.items.length === 0 && (
-        <section className="dy-card dy-empty">Nothing is planned for this day.</section>
+        <section className="dy-card dy-empty">{diary.session === 'Rest / Walk / Badminton' ? 'Rest day · walk or badminton if you like. Nothing to log.' : 'Nothing is planned for this day.'}</section>
       )}
 
       <NotesCard key={diary.selectedDate} diary={diary} />
@@ -320,7 +322,13 @@ function Sparkline({ values }: { values: number[] }) {
   );
 }
 
-function DiaryRow({ item, onOpen }: { item: DiaryItem; onOpen: () => void }) {
+function setRole(exercise: Exercise, index: number): string {
+  if (exercise.target.setStructure === 'upper-drop') return ['Warmup', 'Main', 'Heavy', 'Drop'][index] ?? `Set ${index + 1}`;
+  if (exercise.target.setStructure === 'legs') return ['Warmup', 'Main', 'Heavy'][index] ?? `Set ${index + 1}`;
+  return `Set ${index + 1}`;
+}
+
+function DiaryRow({ item, onOpen, onSwap }: { item: DiaryItem; onOpen: () => void; onSwap: (alternative: Exercise) => void }) {
   const complete = item.filledCount >= item.sets.length;
   const firstPrevious = item.previous[0];
   const lastTime = firstPrevious ? `Last ${formatLoggedSet(firstPrevious, item.loadType, item.isStretch)}` : 'New';
@@ -339,6 +347,16 @@ function DiaryRow({ item, onOpen }: { item: DiaryItem; onOpen: () => void }) {
           {item.skipped ? 'Skip' : complete ? <Check aria-label="Done" /> : `${item.filledCount}/${item.sets.length}`}
         </span>
       </button>
+      {swapOptions(item.exercise).length > 1 && item.filledCount === 0 && !item.done && (
+        <label className="dy-swap">Swap
+          <select aria-label={`Swap ${item.exercise.name}`} value={item.exercise.id} onChange={(event) => {
+            const alternative = swapOptions(item.exercise).find((option) => option.id === event.target.value);
+            if (alternative) onSwap(alternative);
+          }}>
+            {swapOptions(item.exercise).map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+          </select>
+        </label>
+      )}
     </li>
   );
 }
@@ -535,7 +553,7 @@ function LogSheet({
             diary.logSet(item, { pounds: item.isStretch ? '' : pounds, reps });
           }}
         >
-          {item.isStretch ? `Log round ${nextNumber}` : `Log set ${nextNumber}`}
+          {item.isStretch ? `Log round ${nextNumber}` : `Log ${setRole(item.exercise, nextNumber - 1)}`}
         </button>
 
         {diary.rest && (
@@ -551,7 +569,7 @@ function LogSheet({
             {item.sets.map((set, index) =>
               isSetFilled(set) ? (
                 <li key={set.id}>
-                  <span>{item.isStretch ? 'Round' : 'Set'} {index + 1}</span>
+                  <span>{item.isStretch ? `Round ${index + 1}` : setRole(item.exercise, index)}</span>
                   <b>{formatLoggedSet(set, item.loadType, item.isStretch)}</b>
                   <button type="button" aria-label={`Remove set ${index + 1}`} onClick={() => diary.removeSet(item, index)}>
                     <X aria-hidden="true" />

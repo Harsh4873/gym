@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   chooseNewestWorkoutDocument,
+  parseCore,
   createWorkoutLogCandidate,
   createWorkoutTombstoneCandidate,
   type CloudWorkoutDocument,
@@ -10,7 +11,8 @@ import {
   shouldAdoptRemoteCore,
   timestampAfter,
 } from './useGymSync';
-import { normalizeLog } from './storage';
+import { normalizeLog, normalizeProgram, PROGRAM_SCHEMA_VERSION } from './storage';
+import { PROGRAM, swapOptions } from './program';
 import type { WorkoutLog } from './types';
 
 const DATE = '2026-08-07';
@@ -44,6 +46,20 @@ describe('workout document candidates', () => {
     expect(() => createWorkoutTombstoneCandidate(DATE, EARLIER, 'client/a')).toThrow();
     expect(() => createWorkoutTombstoneCandidate(DATE, EARLIER, '  ')).toThrow();
     expect(() => createWorkoutTombstoneCandidate(DATE, 'yesterday', 'client-a')).toThrow();
+  });
+});
+
+describe('v21 sync payloads', () => {
+  it('accepts a swapped program and set structure in a cloud core', () => {
+    const program = structuredClone(PROGRAM);
+    const shoulder = program['Tue LBSA'].find((exercise) => exercise.name === 'Dumbbell Shoulder Press')!;
+    const alternative = swapOptions(shoulder)[2];
+    program['Tue LBSA'] = program['Tue LBSA'].map((exercise) => exercise.id === shoulder.id ? alternative : exercise);
+    const parsed = parseCore({ schemaVersion: 1, clientId: 'client-a', programSchemaVersion: PROGRAM_SCHEMA_VERSION, program });
+    expect(parsed?.programSchemaVersion).toBe(21);
+    expect(normalizeProgram(parsed?.program)['Tue LBSA'].find((exercise) => exercise.id === alternative.id)?.target.setStructure).toBe('upper-drop');
+    const log = workout({ exerciseSnapshot: [alternative] });
+    expect(createWorkoutLogCandidate(log, 'client-a').log.exerciseSnapshot?.[0]).toEqual(alternative);
   });
 });
 

@@ -37,6 +37,11 @@ export function getSetReps(set: ExerciseSet): number {
   return Number.isFinite(reps) && reps > 0 ? reps : 0;
 }
 
+/** Warmups are logged and visible, but only main, heavy, and drop sets count as work. */
+export function workingSets(sets: ExerciseSet[], structure: Exercise['target']['setStructure']): ExerciseSet[] {
+  return structure === 'upper-drop' || structure === 'legs' ? sets.slice(1) : sets;
+}
+
 export function normalizeName(name: string | undefined): string {
   return (name ?? '').toLowerCase().trim().replace(/\s+/g, ' ');
 }
@@ -50,6 +55,8 @@ export interface TopSet {
 export interface ExerciseSession {
   dateKey: string;
   sets: ExerciseSet[];
+  /** Complete logged rows for per-position prefill; sets above contain working rows only. */
+  allSets?: ExerciseSet[];
   volume: number;
   reps: number;
   topSet: TopSet | null;
@@ -85,17 +92,20 @@ export function collectExerciseSessions(
     if (log.daySkipped) continue;
     const exercises = log.exerciseSnapshot ?? getExercises?.(dateKey) ?? [];
     const nameById = new Map(exercises.map((exercise) => [exercise.id, exercise.name]));
+    const structureById = new Map(exercises.map((exercise) => [exercise.id, exercise.target.setStructure]));
     const sets: ExerciseSet[] = [];
+    const allSets: ExerciseSet[] = [];
     for (const [exerciseId, detail] of Object.entries(log.details)) {
       const detailName = detail.exerciseName ?? nameById.get(exerciseId);
       if (normalizeName(detailName) !== wanted) continue;
-      sets.push(...detail.sets.filter(isSetFilled));
+      allSets.push(...detail.sets.filter(isSetFilled));
+      sets.push(...workingSets(detail.sets, structureById.get(exerciseId)).filter(isSetFilled));
     }
     if (sets.length === 0) continue;
     const volume = sets.reduce((total, set) => total + getSetVolume(set), 0);
     const reps = sets.reduce((total, set) => total + getSetReps(set), 0);
     const heaviest = Math.max(0, ...sets.map((set) => (set.weightMode === 'pounds' ? Number(set.pounds) || 0 : 0)));
-    sessions.push({ dateKey, sets, volume, reps, topSet: topSetOf(sets), heaviest });
+    sessions.push({ dateKey, sets, allSets, volume, reps, topSet: topSetOf(sets), heaviest });
   }
 
   return sessions;
@@ -127,12 +137,13 @@ export function buildPersonalRecords(logs: LogsByDate, getExercises?: GetExercis
     if (log.daySkipped) continue;
     const exercises = log.exerciseSnapshot ?? getExercises?.(dateKey) ?? [];
     const nameById = new Map(exercises.map((exercise) => [exercise.id, exercise.name]));
+    const structureById = new Map(exercises.map((exercise) => [exercise.id, exercise.target.setStructure]));
     const kindById = new Map(exercises.map((exercise) => [exercise.id, exercise.kind]));
     for (const [exerciseId, detail] of Object.entries(log.details)) {
       const name = (detail.exerciseName ?? nameById.get(exerciseId) ?? '').trim();
       const key = normalizeName(name);
       if (!key) continue;
-      const filled = detail.sets.filter(isSetFilled);
+      const filled = workingSets(detail.sets, structureById.get(exerciseId)).filter(isSetFilled);
       if (filled.length === 0) continue;
       const days = sessionCounts.get(key) ?? new Set<string>();
       days.add(dateKey);

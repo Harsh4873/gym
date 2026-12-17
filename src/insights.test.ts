@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPersonalRecords, collectExerciseSessions, heatmapWeeks, quickSetValues, sparklinePoints } from './insights';
+import { trainingCreditForLog } from './App';
 import { createEmptyLog } from './storage';
 import type { Exercise, ExerciseSet, LogsByDate, WorkoutLog } from './types';
 
@@ -40,6 +41,19 @@ describe('exercise history', () => {
     expect(records).toHaveLength(1);
     expect(records[0]).toMatchObject({ name: 'Flat Bench', dateKey: '2026-12-01', sessions: 2 });
     expect(records[0].topSet.volume).toBe(1080);
+  });
+});
+
+describe('working set totals', () => {
+  it('excludes the warmup from volume, reps, and personal records', () => {
+    const date = '2026-12-21';
+    const upper: Exercise = { ...bench, id: 'mon-cbat-7', day: 'Mon CBAT', target: { sets: 4, setStructure: 'upper-drop' } };
+    const entries: ExerciseSet[] = [['200','8'], ['100','10'], ['120','8'], ['70','12']].map(([pounds,reps], index) => ({ id: `s${index}`, weightMode: 'pounds', pounds, reps }));
+    const log: WorkoutLog = { ...createEmptyLog(date), exerciseSnapshot: [upper], details: { [upper.id]: { exerciseName: upper.name, sets: entries } } };
+    const logs = { [date]: log };
+    expect(trainingCreditForLog(log)).toMatchObject({ volume: 1000 + 960 + 840, reps: 30 });
+    expect(collectExerciseSessions('Flat Bench', logs)[0].sets).toHaveLength(3);
+    expect(buildPersonalRecords(logs)[0].topSet.pounds).toBe(100);
   });
 });
 

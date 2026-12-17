@@ -2,7 +2,7 @@
 
 Gym continues to work from local browser storage when Firebase is unavailable or not configured. Firebase adds authenticated cross-device synchronization; GitHub Pages remains the host.
 
-Program schema v20 syncs the five-session Upper/Lower split. Earlier logged sessions retain their exercise snapshots.
+Program schema v21 syncs the Monday to Friday CBAT/LBSA plan, per-exercise set structures, and persistent swap choices. Earlier logged sessions retain their exercise snapshots.
 
 ## Firebase project
 

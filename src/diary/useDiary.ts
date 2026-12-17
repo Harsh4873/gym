@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { addDays, parseDateKey, toDateKey } from '../dateUtils';
 import { resolvePersonalExerciseGuide } from '../exerciseLibrary';
 import type { FreeExerciseRecord } from '../exerciseLibrary';
-import { collectExerciseSessions, getSetReps, isSetFilled } from '../insights';
-import { getSessionForDate, getWorkoutSectionKey, WEEKLY_SCHEDULE_START } from '../program';
+import { collectExerciseSessions, getSetReps, isSetFilled, workingSets } from '../insights';
+import { getSessionForDate, getWorkoutSectionKey, sessionDisplayLabel, WEEKLY_SCHEDULE_START, NEW_SCHEDULE_START } from '../program';
 import { normalizeLog } from '../storage';
 import type {
   Exercise,
@@ -96,13 +96,15 @@ export function targetLabel(exercise: Exercise, isStretch: boolean): string {
   const { sets, repMin, repMax } = exercise.target;
   if (isStretch) return sets && sets > 1 ? `${sets} rounds` : '1 round';
   const reps = repMin && repMax && repMin !== repMax ? `${repMin}–${repMax}` : String(repMax ?? repMin ?? '');
-  return [sets ? `${sets} sets` : '', reps ? `${reps} reps` : ''].filter(Boolean).join(' · ');
+  const note = exercise.target.setStructure === 'upper-drop' ? '1 warmup · 1 main · 1 heavy + drop set'
+    : exercise.target.setStructure === 'legs' ? 'stop 1-2 reps shy of failure' : '';
+  return [sets ? `${sets} sets` : '', reps ? `${reps} reps` : '', note].filter(Boolean).join(' · ');
 }
 
 function sectionLabelFor(exercise: Exercise, session: string): string {
   const label = exercise.workoutLabel ?? '';
   if (/stretch/i.test(label)) return 'Warm-up stretch';
-  if (!label || label === session) return session;
+  if (!label || label === session) return sessionDisplayLabel(session);
   return label;
 }
 
@@ -152,9 +154,9 @@ export function buildHistory(
       let reps = 0;
       if (!dayLog.daySkipped) {
         for (const [exerciseId, detail] of Object.entries(dayLog.details)) {
-          const filled = detail.sets.filter(isSetFilled);
-          if (filled.length === 0) continue;
           const known = byId.get(exerciseId);
+          const filled = workingSets(detail.sets, known?.target.setStructure).filter(isSetFilled);
+          if (filled.length === 0) continue;
           const name = detail.exerciseName || known?.name || 'Exercise';
           const isStretch = known?.kind === 'stretch';
           const loadType = loadTypeFor({ ...(known ?? { id: exerciseId, day: session, kind: 'strength', target: {} }), name });
@@ -238,7 +240,7 @@ export function useDiary(options: UseDiaryOptions) {
         skipped: log.skipped.includes(exercise.id),
         isStretch,
         loadType: getLoadType(exercise, preferences, guide),
-        previous: last?.sets ?? [],
+        previous: last?.allSets ?? last?.sets ?? [],
         previousDate: last?.dateKey,
         sectionKey: getWorkoutSectionKey(exercise),
         sectionLabel: sectionLabelFor(exercise, session),
@@ -268,8 +270,11 @@ export function useDiary(options: UseDiaryOptions) {
           && dateKey >= WEEKLY_SCHEDULE_START
           && current.exerciseSnapshot.length > 0
           && !current.exerciseSnapshot.some((exercise) => exercise.day === getSessionForDate(dateKey));
+        const untouchedSnapshot = dateKey >= NEW_SCHEDULE_START
+          && current.completed.length === 0
+          && !Object.values(current.details).some((detail) => detail.sets.some(isSetFilled));
         const base = dateKey === selectedDate
-          ? { ...current, exerciseSnapshot: staleSnapshot ? exercises : current.exerciseSnapshot ?? exercises }
+          ? { ...current, exerciseSnapshot: staleSnapshot || untouchedSnapshot ? exercises : current.exerciseSnapshot ?? exercises }
           : current;
         return touch(update(base));
       });
@@ -433,9 +438,10 @@ export function useDiary(options: UseDiaryOptions) {
     for (const item of items) {
       if (item.skipped) continue;
       active += 1;
-      planned += item.sets.length;
-      done += item.filledCount;
-      volume += item.sets.reduce((total, set) => total + setLoadVolume(set, item.loadType, bodyWeight?.pounds ?? null), 0);
+      const working = workingSets(item.sets, item.exercise.target.setStructure);
+      planned += working.length;
+      done += working.filter(isSetFilled).length;
+      volume += working.reduce((total, set) => total + setLoadVolume(set, item.loadType, bodyWeight?.pounds ?? null), 0);
       if (item.done || (item.filledCount > 0 && item.filledCount >= item.sets.length)) exercisesDone += 1;
     }
     return { planned, done, left: Math.max(0, planned - done), volume, exercisesDone, exercises: active };
