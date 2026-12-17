@@ -12,7 +12,7 @@ import type {
   GymCloudState,
   GymSyncRepository,
 } from './gymSync';
-import { normalizeLog, normalizePreferences, normalizeProgram, upgradeProgram } from './storage';
+import { normalizeLog, normalizePreferences, normalizeProgram, upgradeProgram, PROGRAM_SCHEMA_VERSION } from './storage';
 import { syncAccountProblem, type SyncAccountProblem } from './sync-account';
 import { resolveOwnerVault } from './owner-vault';
 import type { LogsByDate, Preferences, ProgramByDay } from './types';
@@ -521,7 +521,8 @@ export function useGymSync({
       const remoteProgramFingerprint = remoteCore?.program
         ? fingerprint(normalizeProgram(remoteCore.program))
         : '';
-      if (currentProgramFingerprint !== remoteProgramFingerprint) {
+      if (currentProgramFingerprint !== remoteProgramFingerprint
+        || (remoteCore?.program && (remoteCore.programSchemaVersion ?? 18) < PROGRAM_SCHEMA_VERSION)) {
         const remoteProgramTime = coreTimestamp(remoteCore?.programUpdatedAt, remoteCore?.programUpdatedAtMs);
         const programUpdatedAt = Date.parse(metadata.programUpdatedAt) <= remoteProgramTime
           ? timestampAfter(metadata.programUpdatedAt, remoteProgramTime)

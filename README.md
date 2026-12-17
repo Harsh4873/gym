@@ -1,10 +1,10 @@
 # Gym
 
-Gym is a private, local-first strength-training log published at `harsh.bet/gym/`. This repository is the standalone source for the app and its GitHub Pages deployment. The shipped program is a five-session Upper/Lower split.
+Gym is a private, local-first strength-training log published at `harsh.bet/gym/`. This repository is the standalone source for the app and its GitHub Pages deployment. The shipped program is a five-day CBAT/LBSA schedule.
 
 ## Product model
 
-- Five Upper/Lower training sessions each week, with walk and abs days on Sunday and Wednesday from December 17, 2026. Earlier dates retain their original schedule.
+- A bridge session on December 18, 2026, then distinct Monday to Friday CBAT/LBSA sessions from December 21. Saturday and Sunday are rest, walk, or badminton days; earlier dates retain their original schedule.
 - Reusable session templates built from exercises, sets, reps, and supersets
 - Fast per-set logging with weight, reps, and rest during a live session
 - Calendar of past sessions with weekly volume and progress trends

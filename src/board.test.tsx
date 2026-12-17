@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { WorkoutPanel, buildCycleDays, parseAppHash, resolveDayExercises } from './App';
-import { PROGRAM, LEGACY_PROGRAM, LEGACY_SESSION_IDS, SESSION_IDS, getSessionForDate } from './program';
+import { LEGACY_PROGRAM, PROGRAM, LEGACY_SESSION_IDS, SESSION_IDS, getSessionForDate } from './program';
 import { createEmptyLog, DEFAULT_PREFERENCES } from './storage';
 import type { Exercise } from './types';
 import type { BoardLayout } from './layout';
@@ -60,6 +60,24 @@ describe('logbook board', () => {
     expect(html).toMatch(/exercise-visual-button has-image"[^>]*aria-label="View guide for Flat Bench"><img src="[^"]+"/);
   });
 
+  it('shows planned set roles and the persistent swap choices in the log', () => {
+    const day = '2026-12-24';
+    const planned = PROGRAM['Thu LBSA'];
+    const html = renderToStaticMarkup(<WorkoutPanel
+      dateKey={day} exercises={planned} log={createEmptyLog(day)} logs={{}}
+      preferences={DEFAULT_PREFERENCES} todayKey={day} getExercises={() => planned}
+      onReorder={() => undefined} onRename={() => undefined} canRenameTemplate={() => false}
+      onUpdate={() => undefined} onClear={() => undefined} onSwap={() => undefined}
+    />);
+    expect(html).toContain('aria-label="Swap DB Romanian Deadlift"');
+    expect(html).toContain('Hip Thrust');
+    expect(html).toContain('Warmup');
+    expect(html).toContain('Main');
+    expect(html).toContain('Heavy');
+    expect(html).toContain('Drop');
+    expect(html).toContain('1 warmup · 1 main · 1 heavy + drop set');
+  });
+
   it('logs pounds with one field: blank means body weight', () => {
     const html = render();
     expect(html).toContain('placeholder="BW"');
@@ -70,18 +88,17 @@ describe('logbook board', () => {
 describe('cycle strip', () => {
   it('returns the historical cycle that holds the date, starting at the first session', () => {
     const days = buildCycleDays('2026-11-21', {}, '2026-11-21', () => exercises);
-    expect(days).toHaveLength(LEGACY_SESSION_IDS.length);
+    expect(days).toHaveLength(8);
     expect(days[0].session).toBe(LEGACY_SESSION_IDS[0]);
-    expect(days.map((day) => day.session)).toEqual([...LEGACY_SESSION_IDS]);
+    expect(days.map((day) => day.session)).toEqual(LEGACY_SESSION_IDS.slice(0, 8));
     expect(days.some((day) => day.dateKey === '2026-11-21')).toBe(true);
-    expect(getSessionForDate(days[days.length - 1].dateKey)).toBe(LEGACY_SESSION_IDS[LEGACY_SESSION_IDS.length - 1]);
+    expect(getSessionForDate(days[days.length - 1].dateKey)).toBe(LEGACY_SESSION_IDS[7]);
   });
 
   it('skips Sundays on the weekly schedule and always holds the date', () => {
     const days = buildCycleDays('2026-12-22', {}, '2026-12-22', () => exercises);
     expect(days.map((day) => day.dateKey)).toEqual([
-      '2026-12-17', '2026-12-18', '2026-12-19',
-      '2026-12-21', '2026-12-22',
+      '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25',
     ]);
     expect(days.map((day) => day.session)).toEqual([...SESSION_IDS]);
 
@@ -101,7 +118,7 @@ describe('routes', () => {
 
 describe('saved day plans after the switch to the weekly calendar', () => {
   const stale = LEGACY_PROGRAM['CBL R1'];
-  const today = PROGRAM['Upper A'];
+  const today = LEGACY_PROGRAM['Upper A'];
 
   it('shows the calendar session over a snapshot saved under another session', () => {
     const log = { ...createEmptyLog('2026-12-11'), exerciseSnapshot: stale };
@@ -109,7 +126,7 @@ describe('saved day plans after the switch to the weekly calendar', () => {
   });
 
   it('shows the split session over a stale legacy snapshot on its first date', () => {
-    const scheduled = PROGRAM['Upper A'];
+    const scheduled = LEGACY_PROGRAM['Upper A'];
     const log = { ...createEmptyLog('2026-12-17'), exerciseSnapshot: stale };
     expect(resolveDayExercises('2026-12-17', log, scheduled)).toEqual(scheduled);
   });

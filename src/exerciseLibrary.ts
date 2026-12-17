@@ -68,6 +68,9 @@ function getSupplementalStretchImages(entry: { photoRecordId?: string; customIma
     : [];
 }
 
+const BANNED_AB = /^(ab roller|dead bug|pallof press)$/i;
+const isBannedRecord = (record: FreeExerciseRecord) => BANNED_AB.test(record.name.replace(/_/g, ' '));
+
 const CUSTOM_GUIDES: ExerciseGuide[] = [
   {
     id: 'custom:tibialis-raise',
@@ -156,10 +159,21 @@ const CUSTOM_GUIDE_ALIASES: Record<string, string> = {
   'open book t spine stretch': 'custom:open-book-t-spine',
 };
 
+/** Display names in the new plan use the library's photos with these muscle cues. */
+const PROGRAM_GUIDE_MUSCLES: Record<string, { primary: string[]; secondary: string[] }> = {
+  'leg press': { primary: ['quadriceps', 'glutes'], secondary: ['hamstrings', 'calves'] },
+  'face away cable curls': { primary: ['biceps'], secondary: ['forearms'] },
+  'face pulls': { primary: ['shoulders'], secondary: ['rear delts', 'middle back'] },
+  'lateral raises': { primary: ['shoulders'], secondary: ['side delts'] },
+  'ab machine': { primary: ['abdominals'], secondary: [] },
+  'cable flyes': { primary: ['chest'], secondary: ['shoulders'] },
+  'skullcrushers': { primary: ['triceps'], secondary: ['forearms'] },
+  'hip thrust': { primary: ['glutes'], secondary: ['hamstrings'] },
+  'incline sit ups': { primary: ['abdominals'], secondary: ['hip flexors'] },
+};
+
 const LIBRARY_ALIASES: Record<string, string> = {
-  'ab roller': 'Ab_Roller',
   'ab machine': 'Ab_Crunch_Machine',
-  'ab rolls': 'Ab_Roller',
   'back extension': 'Hyperextensions_Back_Extensions',
   'incline sit ups': 'Sit-Up',
   bench: 'Barbell_Bench_Press_-_Medium_Grip',
@@ -173,7 +187,6 @@ const LIBRARY_ALIASES: Record<string, string> = {
   'chest stretch triceps stretch': 'Dynamic_Chest_Stretch',
   child: 'Childs_Pose',
   'child s pose': 'Childs_Pose',
-  'dead bug': 'Dead_Bug',
   dips: 'Dips_-_Triceps_Version',
   'dumbbell bench press': 'Dumbbell_Bench_Press',
   'dumbbell shoulder press': 'Dumbbell_Shoulder_Press',
@@ -290,10 +303,11 @@ export function getExerciseGuideFamily(category: string, name = ''): ExerciseGui
 }
 
 export function getCustomExerciseGuides(): ExerciseGuide[] {
-  return CUSTOM_GUIDES.map((guide) => ({ ...guide, images: [...guide.images] }));
+  return CUSTOM_GUIDES.filter((guide) => !BANNED_AB.test(guide.name)).map((guide) => ({ ...guide, images: [...guide.images] }));
 }
 
 export function toExerciseGuide(record: FreeExerciseRecord, displayName?: string): ExerciseGuide {
+  const muscleCue = PROGRAM_GUIDE_MUSCLES[normalizeExerciseName(displayName ?? record.name)];
   const coaching = STRETCH_COACHING[record.id];
   const name = displayName ?? coaching?.name ?? record.name;
   const assisted = !coaching && /partner|helper/i.test(record.instructions.join(' '));
@@ -311,8 +325,8 @@ export function toExerciseGuide(record: FreeExerciseRecord, displayName?: string
     category: coaching?.mode ?? record.category,
     level: coaching ? (record.id === 'Inchworm' ? 'intermediate' : 'beginner') : record.level,
     equipment: coaching?.equipment ?? (assisted ? 'partner assistance' : record.equipment ?? 'body only'),
-    primaryMuscles: ['Kneeling_Hip_Flexor', 'Standing_Hip_Flexors'].includes(record.id) ? ['hip flexors'] : record.primaryMuscles,
-    secondaryMuscles: record.secondaryMuscles,
+    primaryMuscles: muscleCue?.primary ?? (['Kneeling_Hip_Flexor', 'Standing_Hip_Flexors'].includes(record.id) ? ['hip flexors'] : record.primaryMuscles),
+    secondaryMuscles: muscleCue?.secondary ?? record.secondaryMuscles,
     instructions: coaching?.instructions ?? record.instructions,
     images: exercisePhotoUrls(record),
     coaching,
@@ -487,7 +501,7 @@ export function loadStretchExerciseLibrary(): Promise<FreeExerciseRecord[]> {
 
 export function loadStrengthExerciseLibrary(): Promise<FreeExerciseRecord[]> {
   if (!strengthExerciseLibraryPromise) {
-    strengthExerciseLibraryPromise = fetchExerciseRecords(STRENGTH_EXERCISE_DB_URL).catch((error) => {
+    strengthExerciseLibraryPromise = fetchExerciseRecords(STRENGTH_EXERCISE_DB_URL).then((records) => records.filter((record) => !isBannedRecord(record))).catch((error) => {
       strengthExerciseLibraryPromise = undefined;
       throw error;
     });
@@ -577,6 +591,7 @@ export interface GuideFilters {
 
 export function filterExerciseGuides(guides: ExerciseGuide[], filters: GuideFilters): ExerciseGuide[] {
   return guides.filter((guide) => {
+    if (BANNED_AB.test(guide.name)) return false;
     const equipment = guide.equipment ?? '';
     const bodyOnly = /^(body only|exercise mat)$/.test(equipment);
     const support = /wall|doorway|chair|strap|towel/.test(equipment);
@@ -596,23 +611,23 @@ export function recordsForDiscovery(
   discipline: 'all' | ExerciseDiscipline,
 ): FreeExerciseRecord[] {
   if (discipline === 'all') {
-    return library;
+    return library.filter((record) => !isBannedRecord(record));
   }
 
   const coachedStretch = new Set(Object.keys(STRETCH_COACHING));
   if (discipline === 'stretch') {
-    return library.filter((record) => record.category === 'stretching' || coachedStretch.has(record.id));
+    return library.filter((record) => !isBannedRecord(record) && (record.category === 'stretching' || coachedStretch.has(record.id)));
   }
 
   return library.filter((record) =>
-    (record.category !== 'stretching' || STRENGTH_RECORDS.has(record.id)) && !coachedStretch.has(record.id),
+    !isBannedRecord(record) && (record.category !== 'stretching' || STRENGTH_RECORDS.has(record.id)) && !coachedStretch.has(record.id),
   );
 }
 
 export function buildDiscoveryGuides(library: FreeExerciseRecord[]): ExerciseGuide[] {
   const custom = getCustomExerciseGuides();
   const names = new Set(custom.flatMap((guide) => [guide.name, ...(guide.aliases ?? [])]).map(normalizeExerciseName));
-  return [...custom, ...library.filter((record) => record.images.length > 0 && record.instructions.length > 0)
+  return [...custom, ...library.filter((record) => record.images.length > 0 && record.instructions.length > 0 && !isBannedRecord(record))
     .map((record) => toExerciseGuide(record))
     .filter((guide) => !names.has(normalizeExerciseName(guide.name)) && !isExerciseRoutinePlaceholder(guide.name))]
     .sort((a, b) => Number(Boolean(b.coaching)) - Number(Boolean(a.coaching)) || a.name.localeCompare(b.name));

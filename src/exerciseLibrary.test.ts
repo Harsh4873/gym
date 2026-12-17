@@ -38,6 +38,19 @@ describe('movement discovery', () => {
     expect(guides[0].coaching).toBeDefined();
   });
 
+  it('keeps banned abs out of discovery and supplies muscle cues for new movements', () => {
+    const banned = /^(ab roller|dead bug|pallof press)$/i;
+    expect(guides.some((item) => banned.test(item.name))).toBe(false);
+    expect(recordsForDiscovery(library, 'all').some((item) => banned.test(item.name.replace(/_/g, ' ')))).toBe(false);
+    expect(recordsForDiscovery(library, 'strength').some((item) => banned.test(item.name.replace(/_/g, ' ')))).toBe(false);
+    const names = ['Leg Press', 'Face-Away Cable Curls', 'Face Pulls', 'Ab Machine', 'Cable Flyes', 'Skullcrushers', 'Hip Thrust', 'Incline Sit-Ups'];
+    for (const name of names) {
+      const match = resolvePersonalExerciseGuide(name, library);
+      expect(match.primaryMuscles.length, name).toBeGreaterThan(0);
+      expect(match.images.length, name).toBeGreaterThan(0);
+    }
+  });
+
   it('puts gentle movement and recovery with stretch and resistance work with strength', () => {
     expect(getGuideDiscipline(guide('Ankle_On_The_Knee'))).toBe('stretch');
     expect(getGuideDiscipline(guide('Ankle_Circles'))).toBe('stretch');

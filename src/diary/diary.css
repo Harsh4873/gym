@@ -998,3 +998,6 @@ body.dy-locked {
     animation: none;
   }
 }
+
+.dy-swap { display: flex; align-items: center; gap: 8px; padding: 0 16px 12px; font-size: 0.8rem; }
+.dy-swap select { max-width: 230px; padding: 5px 8px; border: 1px solid var(--color-border); border-radius: 6px; color: inherit; background: var(--color-surface); }

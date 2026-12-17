@@ -128,7 +128,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function parseCore(data: DocumentData | undefined): CloudGymCore | null {
+export function parseCore(data: DocumentData | undefined): CloudGymCore | null {
   if (!isRecord(data) || data.schemaVersion !== CLOUD_SCHEMA_VERSION || typeof data.clientId !== 'string') {
     return null;
   }

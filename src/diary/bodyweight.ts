@@ -1,5 +1,5 @@
 import type { ExerciseGuide } from '../exerciseLibrary';
-import { normalizeName } from '../insights';
+import { normalizeName, workingSets } from '../insights';
 import type { Exercise, ExerciseLoadType, ExerciseSet, LogsByDate, Preferences } from '../types';
 
 /**
@@ -163,7 +163,7 @@ function exerciseFacts(
   log: { exerciseSnapshot?: Exercise[] },
   dateKey: string,
   getExercises?: (dateKey: string) => Exercise[],
-): Map<string, { name: string; kind?: Exercise['kind'] }> {
+): Map<string, Pick<Exercise, 'name' | 'kind' | 'target'>> {
   const exercises = log.exerciseSnapshot ?? getExercises?.(dateKey) ?? [];
   return new Map(exercises.map((exercise) => [exercise.id, exercise]));
 }
@@ -184,7 +184,7 @@ export function logLoadVolume(
     const fact = facts.get(exerciseId);
     const name = detail.exerciseName ?? fact?.name ?? '';
     const loadType = getLoadType({ name, kind: fact?.kind }, preferences);
-    for (const set of detail.sets) total += setLoadVolume(set, loadType, bodyWeight);
+    for (const set of workingSets(detail.sets, fact?.target?.setStructure)) total += setLoadVolume(set, loadType, bodyWeight);
   }
   return total;
 }

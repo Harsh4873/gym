@@ -1500,7 +1500,7 @@ a:focus-visible {
 
 .set-row {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) minmax(74px, 0.45fr);
+  grid-template-columns: 68px 52px minmax(0, 1fr) minmax(74px, 0.45fr);
   gap: var(--space-2);
   align-items: end;
   padding: var(--space-2);
@@ -1512,24 +1512,24 @@ a:focus-visible {
 }
 
 .set-row.with-pounds {
-  grid-template-columns: 64px minmax(0, 1fr) minmax(96px, 0.6fr) minmax(74px, 0.45fr);
+  grid-template-columns: 68px 52px minmax(0, 1fr) minmax(96px, 0.6fr) minmax(74px, 0.45fr);
 }
 
 .set-row.can-remove {
-  grid-template-columns: 64px minmax(0, 1fr) minmax(74px, 0.45fr) 36px;
+  grid-template-columns: 68px 52px minmax(0, 1fr) minmax(74px, 0.45fr) 36px;
 }
 
 .set-row.with-pounds.can-remove {
-  grid-template-columns: 64px minmax(0, 1fr) minmax(96px, 0.6fr) minmax(74px, 0.45fr) 36px;
+  grid-template-columns: 68px 52px minmax(0, 1fr) minmax(96px, 0.6fr) minmax(74px, 0.45fr) 36px;
 }
 
 .set-row.stretch-row {
-  grid-template-columns: 88px minmax(120px, 180px);
+  grid-template-columns: 68px 52px minmax(120px, 180px);
   justify-content: start;
 }
 
 .set-row.stretch-row.can-remove {
-  grid-template-columns: 88px minmax(120px, 180px) 36px;
+  grid-template-columns: 68px 52px minmax(120px, 180px) 36px;
 }
 
 .set-row label {
@@ -3723,7 +3723,7 @@ a:focus-visible {
   }
 
   .set-row.stretch-row.can-remove {
-    grid-template-columns: 88px minmax(120px, 180px) 40px;
+    grid-template-columns: 68px 52px minmax(120px, 180px) 40px;
   }
 
   .set-remove-button {
@@ -4495,8 +4495,12 @@ a:focus-visible {
     padding: 8px 0;
   }
 
-  .set-index {
+  .set-role {
     flex: 0 0 100%;
+  }
+
+  .set-index {
+    flex: 0 0 48px;
   }
 
   .set-row label {
@@ -7472,3 +7476,8 @@ label {
     gap: 4px;
   }
 }
+
+.set-role { align-self: center; font-size: 0.75rem; color: var(--color-text-secondary); }
+
+.exercise-swap-control { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--color-text-secondary); }
+.exercise-swap-control select { max-width: 160px; padding: 4px 6px; border: 1px solid var(--color-border); border-radius: 6px; color: var(--color-text-primary); background: var(--color-surface); }
