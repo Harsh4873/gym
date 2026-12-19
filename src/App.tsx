@@ -154,6 +154,8 @@ import type {
   WorkoutLog,
 } from './types';
 import { Diary, DiaryProgress } from './diary/Diary';
+import HomeView from './home/HomeView';
+import { loadTrainingMode, saveTrainingMode, type TrainingMode } from './home/homePlan';
 import { logLoadVolume, makeSetScorer } from './diary/bodyweight';
 
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
@@ -1194,35 +1196,51 @@ function GymLogo() {
   );
 }
 
+function ModeToggle({ mode, onChange }: { mode: TrainingMode; onChange: (mode: TrainingMode) => void }) {
+  return (
+    <div className="mode-toggle" role="group" aria-label="Training mode">
+      <button type="button" aria-pressed={mode === 'gym'} onClick={() => onChange('gym')}>Gym</button>
+      <button type="button" aria-pressed={mode === 'home'} onClick={() => onChange('home')}>Home</button>
+    </div>
+  );
+}
+
 function AppHeader({
   activeTab,
   sync,
   theme,
+  mode,
+  onModeChange,
   onNavigate,
   onThemeToggle,
 }: {
   activeTab: TabId;
   sync: GymSyncController;
   theme: ThemeMode;
+  mode: TrainingMode;
+  onModeChange: (mode: TrainingMode) => void;
   onNavigate: (tab: TabId) => void;
   onThemeToggle: () => void;
 }) {
   return (
     <header className="app-header">
-      <a
-        className="brand-link"
-        href="#logbook"
-        aria-label="Gym logbook view"
-        onClick={(event) => {
-          event.preventDefault();
-          onNavigate('logbook');
-        }}
-      >
-        <GymLogo />
-        <span>
-          <strong>Gym</strong>
-        </span>
-      </a>
+      <div className="brand-cluster">
+        <a
+          className="brand-link"
+          href="#logbook"
+          aria-label="Gym logbook view"
+          onClick={(event) => {
+            event.preventDefault();
+            onNavigate('logbook');
+          }}
+        >
+          <GymLogo />
+          <span>
+            <strong>Gym</strong>
+          </span>
+        </a>
+        <ModeToggle mode={mode} onChange={onModeChange} />
+      </div>
 
       <nav className="desktop-nav" aria-label="Gym views">
         {TABS.map((tab) => (
@@ -4545,6 +4563,7 @@ export default function App() {
   const [preferences, setPreferences] = useState<Preferences>(() => loadPreferences());
   const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme());
   const [logbookStyle, setLogbookStyle] = useState<LogbookStyle>(() => getStoredLogbookStyle());
+  const [trainingMode, setTrainingMode] = useState<TrainingMode>(() => loadTrainingMode());
   const [guideExercise, setGuideExercise] = useState<Exercise | null>(null);
   const exerciseLibrary = useExerciseLibrary();
   const sync = useGymSync({ logs, setLogs, program, setProgram, preferences, setPreferences });
@@ -4881,13 +4900,19 @@ export default function App() {
         activeTab={activeTab}
         sync={sync}
         theme={theme}
+        mode={trainingMode}
+        onModeChange={(mode) => {
+          setTrainingMode(mode);
+          saveTrainingMode(mode);
+          navigate('logbook');
+        }}
         onNavigate={navigate}
         onThemeToggle={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
       />
 
       <main
         id="main-content"
-        className={`app-main ${activeTab === 'logbook' ? 'has-workout' : ''}`}
+        className={`app-main ${activeTab === 'logbook' && trainingMode === 'gym' ? 'has-workout' : ''}`}
         tabIndex={-1}
       >
         {activeTab === 'calendar' && (
@@ -4912,7 +4937,8 @@ export default function App() {
             openLogbook={openLogbook}
           />
         )}
-        {activeTab === 'logbook' && logbookStyle === 'diary' && (
+        {activeTab === 'logbook' && trainingMode === 'home' && <HomeView todayKey={todayKey} />}
+        {activeTab === 'logbook' && trainingMode === 'gym' && logbookStyle === 'diary' && (
           <Diary
             logs={logs}
             preferences={preferences}
@@ -4929,7 +4955,7 @@ export default function App() {
             onSwap={swapExerciseForDate}
           />
         )}
-        {activeTab === 'logbook' && logbookStyle === 'classic' && (
+        {activeTab === 'logbook' && trainingMode === 'gym' && logbookStyle === 'classic' && (
           <LogbookView
             logs={logs}
             preferences={preferences}
