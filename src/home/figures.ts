@@ -169,7 +169,7 @@ function propShapes(prop: Prop): Shape[] {
     return [{ type: 'rect', x: prop.x - 3, y: 22, w: 6, h: FLOOR_Y - 22, tone: 'prop' }];
   }
   if (prop.kind === 'counter') {
-    return [{ type: 'rect', x: prop.x, y: prop.top, w: VIEW_W - prop.x, h: FLOOR_Y - prop.top, tone: 'prop' }];
+    return [{ type: 'rect', x: prop.x, y: prop.top, w: VIEW_W + 200 - prop.x, h: FLOOR_Y - prop.top, tone: 'prop' }];
   }
   const legTop = prop.seat + 5;
   return [
@@ -183,7 +183,7 @@ export function figureShapes(spec: FigureSpec, cycle: number): Shape[] {
   const skeleton = buildSkeleton(poseAt(spec, cycle));
   const limb = 7;
   const shapes: Shape[] = [
-    { type: 'line', points: [[14, FLOOR_Y + 3], [VIEW_W - 14, FLOOR_Y + 3]], width: 3, tone: 'floor' },
+    { type: 'line', points: [[-200, FLOOR_Y + 3], [VIEW_W + 200, FLOOR_Y + 3]], width: 3, tone: 'floor' },
     ...(spec.props ?? []).flatMap(propShapes),
     { type: 'line', points: skeleton.legs[1], width: limb, tone: 'far' },
     { type: 'line', points: skeleton.arms[1], width: limb - 1, tone: 'far' },
@@ -196,6 +196,42 @@ export function figureShapes(spec: FigureSpec, cycle: number): Shape[] {
     shapes.push({ type: 'line', points: [skeleton.arms[0][2], skeleton.legs[0][2]], width: 3, tone: 'towel' });
   }
   return shapes;
+}
+
+/**
+ * A 4:3 window around the figure across its whole motion, so the person fills
+ * the frame instead of sitting small in a wide scene. The floor stays in view.
+ */
+export function figureViewBox(spec: FigureSpec): [number, number, number, number] {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  const take = ([x, y]: Vec, pad = 0) => {
+    minX = Math.min(minX, x - pad);
+    maxX = Math.max(maxX, x + pad);
+    minY = Math.min(minY, y - pad);
+  };
+  for (let step = 0; step <= 20; step += 1) {
+    const skeleton = buildSkeleton(poseAt(spec, step / 40));
+    take(skeleton.head, BODY.head + 2);
+    [...skeleton.arms, ...skeleton.legs].flat().forEach((point) => take(point, 5));
+  }
+  (spec.props ?? []).forEach((prop) => {
+    if (prop.kind === 'post') take([prop.x, minY], 5);
+    if (prop.kind === 'counter') take([prop.x + 22, prop.top], 2);
+    if (prop.kind === 'chair') {
+      take([prop.x, prop.seat], 2);
+      take([prop.x + prop.w, prop.seat], 2);
+    }
+  });
+  const pad = 14;
+  const bottom = FLOOR_Y + 12;
+  let width = Math.max(maxX - minX + pad * 2, 150);
+  let height = Math.max(bottom - (minY - pad), 112);
+  if (width / height > 4 / 3) height = (width * 3) / 4;
+  else width = (height * 4) / 3;
+  const centerX = (minX + maxX) / 2;
+  return [centerX - width / 2, bottom - height, width, height];
 }
 
 /* ---------------------------------------------------------------- poses */

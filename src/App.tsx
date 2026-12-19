@@ -1198,7 +1198,7 @@ function GymLogo() {
 
 function ModeToggle({ mode, onChange }: { mode: TrainingMode; onChange: (mode: TrainingMode) => void }) {
   return (
-    <div className="mode-toggle" role="group" aria-label="Training mode">
+    <div className="gym-mode-switch" role="group" aria-label="Training mode">
       <button type="button" aria-pressed={mode === 'gym'} onClick={() => onChange('gym')}>Gym</button>
       <button type="button" aria-pressed={mode === 'home'} onClick={() => onChange('home')}>Home</button>
     </div>

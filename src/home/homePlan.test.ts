@@ -141,3 +141,14 @@ describe('home log', () => {
     expect(loadHomeLog(storage).map((item) => item.id)).toEqual(['ok']);
   });
 });
+
+describe('figure framing', () => {
+  it('frames every figure at 4:3 with the floor in view', async () => {
+    const { figureViewBox, FLOOR_Y } = await import('./figures');
+    Object.entries(FIGURES).forEach(([id, spec]) => {
+      const [, y, width, height] = figureViewBox(spec);
+      expect(width / height, id).toBeCloseTo(4 / 3, 5);
+      expect(y + height, id).toBeGreaterThan(FLOOR_Y);
+    });
+  });
+});

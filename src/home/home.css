@@ -10,7 +10,9 @@
   padding-right: var(--space-2);
 }
 
-.mode-toggle {
+.gym-mode-switch {
+  flex: 0 0 auto;
+  width: max-content;
   display: inline-grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -21,7 +23,7 @@
   background: var(--surface-2);
 }
 
-.mode-toggle button {
+.gym-mode-switch button {
   min-width: 56px;
   min-height: 36px;
   padding: 0 12px;
@@ -35,12 +37,12 @@
   transition: background 160ms ease, color 160ms ease;
 }
 
-.mode-toggle button[aria-pressed="true"] {
+.gym-mode-switch button[aria-pressed="true"] {
   color: var(--color-text-on-accent);
   background: var(--color-accent);
 }
 
-.mode-toggle button:focus-visible {
+.gym-mode-switch button:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
@@ -54,7 +56,7 @@
     padding-right: 0;
   }
 
-  .mode-toggle button {
+  .gym-mode-switch button {
     min-width: 52px;
     min-height: 38px;
     padding: 0 10px;
@@ -537,13 +539,13 @@
   transform: rotate(-90deg);
 }
 
-.ring-track {
+.circuit-ring-track {
   fill: var(--surface);
   stroke: var(--surface-3);
   stroke-width: 9;
 }
 
-.ring-fill {
+.circuit-ring-fill {
   fill: none;
   stroke: var(--tone);
   stroke-width: 9;
@@ -551,7 +553,7 @@
   transition: stroke-dashoffset 100ms linear;
 }
 
-.ring-seconds {
+.circuit-ring-seconds {
   position: absolute;
   inset: 0;
   display: grid;
@@ -562,7 +564,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ring-state {
+.circuit-ring-state {
   position: absolute;
   left: 50%;
   bottom: 24px;
@@ -570,7 +572,7 @@
   transform: translateX(-50%);
 }
 
-.ring-state svg {
+.circuit-ring-state svg {
   width: 16px;
   height: 16px;
 }
@@ -700,7 +702,7 @@
     height: 116px;
   }
 
-  .ring-seconds {
+  .circuit-ring-seconds {
     font-size: 40px;
   }
 
@@ -719,7 +721,7 @@
     height: 108px;
   }
 
-  .ring-seconds {
+  .circuit-ring-seconds {
     font-size: 36px;
   }
 }

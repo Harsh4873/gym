@@ -100,9 +100,9 @@ function CountdownRing({ remainingMs, totalMs, tone }: { remainingMs: number; to
   return (
     <div className={`circuit-ring tone-${tone}`} aria-live="off">
       <svg viewBox="0 0 128 128" aria-hidden="true">
-        <circle className="ring-track" cx="64" cy="64" r={radius} />
+        <circle className="circuit-ring-track" cx="64" cy="64" r={radius} />
         <circle
-          className="ring-fill"
+          className="circuit-ring-fill"
           cx="64"
           cy="64"
           r={radius}
@@ -110,7 +110,7 @@ function CountdownRing({ remainingMs, totalMs, tone }: { remainingMs: number; to
           strokeDashoffset={circumference * (1 - fraction)}
         />
       </svg>
-      <span className="ring-seconds">{seconds}</span>
+      <span className="circuit-ring-seconds">{seconds}</span>
     </div>
   );
 }
@@ -379,7 +379,7 @@ function CircuitPlayer({
             aria-label={paused ? 'Resume' : 'Pause'}
           >
             <CountdownRing remainingMs={remainingMs} totalMs={step.seconds * 1000} tone={tone} />
-            <span className="ring-state">{paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}</span>
+            <span className="circuit-ring-state">{paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}</span>
           </button>
           <button type="button" className="circuit-icon" aria-label="Skip" onClick={() => goTo(index + 1)}>
             <SkipForward aria-hidden="true" />

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { FIGURES, VIEW_H, VIEW_W, figureShapes, type Shape } from './figures';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FIGURES, figureShapes, figureViewBox, type Shape } from './figures';
 import type { MoveVisual as MoveVisualSpec } from './homePlan';
 
 const FRAME_MS = 1000;
@@ -41,6 +41,7 @@ function FigureVisual({ id, playing, label }: { id: string; playing: boolean; la
   const reduced = usePrefersReducedMotion();
   const [cycle, setCycle] = useState(0.25);
   const start = useRef<number | null>(null);
+  const viewBox = useMemo(() => figureViewBox(spec).map((value) => value.toFixed(1)).join(' '), [spec]);
 
   useEffect(() => {
     if (!playing || reduced) return undefined;
@@ -56,7 +57,7 @@ function FigureVisual({ id, playing, label }: { id: string; playing: boolean; la
   }, [playing, reduced, spec]);
 
   return (
-    <svg className="move-figure" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={label}>
+    <svg className="move-figure" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label={label}>
       {figureShapes(spec, reduced ? 0.25 : cycle).map((shape, index) => (
         <ShapeEl key={index} shape={shape} />
       ))}
