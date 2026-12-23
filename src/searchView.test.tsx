@@ -10,7 +10,7 @@ import {
   exerciseSearchHash,
   guideForPrefill,
   isolateExerciseRowActivation,
-  parseAppHash,
+  openingRoute, parseAppHash,
 } from './App';
 import { PROGRAM } from './program';
 import { BODY_REGIONS, getCustomExerciseGuides, resolvePersonalExerciseGuide, type FreeExerciseRecord } from './exerciseLibrary';
@@ -113,6 +113,13 @@ describe('exercise search deep links', () => {
     expect(parseAppHash('#logbook?q=Cat-Cow')).toEqual({ tab: 'logbook', searchQuery: '' });
     expect(parseAppHash('#search')).toEqual({ tab: 'search', searchQuery: '' });
     expect(parseAppHash('#today')).toEqual({ tab: 'logbook', searchQuery: '' });
+  });
+
+  it('opens on the logbook no matter which tab the address was saved on', () => {
+    for (const hash of ['', '#', '#settings', '#calendar', '#milestones', '#search', '#logbook']) {
+      expect(openingRoute(hash)).toEqual({ tab: 'logbook', searchQuery: '' });
+    }
+    expect(openingRoute('#search?q=Cat-Cow')).toEqual({ tab: 'search', searchQuery: 'Cat-Cow' });
   });
 
   it('round-trips an exercise name, including punctuation, into the search hash', () => {

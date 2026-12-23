@@ -240,8 +240,20 @@ export function parseAppHash(hash: string): { tab: TabId; searchQuery: string } 
   return { tab, searchQuery: (new URLSearchParams(queryString).get('q') ?? '').trim() };
 }
 
-function getTabFromHash(): TabId {
-  return parseAppHash(window.location.hash).tab;
+/**
+ * Opening the app always starts on the logbook, even from a Home Screen icon that was saved on another tab.
+ * Only a link to one exercise keeps its own screen.
+ */
+export function openingRoute(hash: string): { tab: TabId; searchQuery: string } {
+  const route = parseAppHash(hash);
+  return route.searchQuery ? route : { tab: 'logbook', searchQuery: '' };
+}
+
+/** Coming back after this long counts as opening the app again. */
+const REOPEN_AFTER_MS = 20 * 60_000;
+
+function showLogbookInAddress(): void {
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#logbook`);
 }
 
 export function exerciseSearchHash(name: string): string {
@@ -4460,8 +4472,8 @@ function SettingsView({
 
 export default function App() {
   const [todayKey, setTodayKey] = useState(() => getTodayDateKey());
-  const [activeTab, setActiveTab] = useState<TabId>(() => getTabFromHash());
-  const [searchQuery, setSearchQuery] = useState(() => parseAppHash(window.location.hash).searchQuery);
+  const [activeTab, setActiveTab] = useState<TabId>(() => openingRoute(window.location.hash).tab);
+  const [searchQuery, setSearchQuery] = useState(() => openingRoute(window.location.hash).searchQuery);
   const [selectedDate, setSelectedDate] = useState(todayKey);
   const [program, setProgram] = useState<ProgramByDay>(() => loadProgram());
   const [logs, setLogs] = useState<LogsByDate>(() => loadLogsWithCurrentPlan(todayKey, program));
@@ -4478,6 +4490,32 @@ export default function App() {
     const refreshToday = () => setTodayKey(getTodayDateKey());
     const timer = window.setInterval(refreshToday, 60_000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (openingRoute(window.location.hash).tab === 'logbook' && window.location.hash !== '#logbook') {
+      showLogbookInAddress();
+    }
+
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (!hiddenAt || Date.now() - hiddenAt < REOPEN_AFTER_MS) {
+        return;
+      }
+      hiddenAt = 0;
+      const today = getTodayDateKey();
+      setTodayKey(today);
+      setSelectedDate(today);
+      setSearchQuery('');
+      setActiveTab('logbook');
+      showLogbookInAddress();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
   useEffect(() => {
