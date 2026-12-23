@@ -281,9 +281,6 @@
   background: var(--surface-2);
 }
 
-.move-visual.is-photo {
-  background: #fff;
-}
 
 .move-photo {
   position: absolute;
@@ -297,27 +294,17 @@
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 260ms ease;
+  transition: opacity 180ms ease;
   user-select: none;
 }
 
+/* The first photo stays put and the second fades in on top, so the picture never dims between the two. */
+.move-photo img:first-child,
 .move-photo img.is-shown {
   opacity: 1;
 }
 
-.move-figure {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
 
-.fig-near { stroke: var(--color-accent); color: var(--color-accent); }
-.fig-far { stroke: color-mix(in srgb, var(--color-accent) 42%, var(--surface-2)); color: color-mix(in srgb, var(--color-accent) 42%, var(--surface-2)); }
-.fig-prop { stroke: var(--surface-3); color: color-mix(in srgb, var(--color-text-tertiary) 55%, var(--surface-2)); }
-.fig-floor { stroke: var(--color-border-strong); }
-.fig-towel { stroke: #e8bf65; }
-.fig-fill { fill: currentColor; stroke: none; }
 
 /* Guided player */
 .circuit-player {

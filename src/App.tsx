@@ -148,6 +148,7 @@ import type {
 } from './types';
 import { Diary, DiaryProgress } from './diary/Diary';
 import HomeView from './home/HomeView';
+import { usePhotoLoop, usePrefersReducedMotion } from './home/MoveVisual';
 import { loadTrainingMode, saveTrainingMode, type TrainingMode } from './home/homePlan';
 import { logLoadVolume, makeSetScorer } from './diary/bodyweight';
 
@@ -3298,18 +3299,24 @@ function GuidePhotoFrames({
   label: string;
 }) {
   const artwork = label === guide.name && images === guide.images ? guide : { ...guide, name: label, images };
+  const frames = images.length > 0 ? images.slice(0, 2) : [''];
+  const [paused, setPaused] = useState(false);
+  const shown = usePhotoLoop(frames.length, !paused);
+  const reduced = usePrefersReducedMotion();
+  const loops = frames.length > 1 && !reduced;
   return (
-    <div className={`exercise-guide-images ${images.length <= 1 ? 'single' : ''}`}>
-      {(images.length > 0 ? images.slice(0, 2) : ['']).map((_, index) => (
-        <figure key={`${guide.id}-${label}-image-${index}`}>
+    <div className={`exercise-guide-images ${loops ? 'loop' : frames.length <= 1 ? 'single' : ''}`}>
+      {frames.map((_, index) => (
+        <figure key={`${guide.id}-${label}-image-${index}`} className={!loops || index === shown ? 'is-shown' : ''}>
           <ExerciseGuideArtwork guide={artwork} detail imageIndex={index} />
-          {images.length > 1 && (
-            <figcaption>
-              {index === 0 ? 'Start' : 'Finish'}
-            </figcaption>
-          )}
+          {frames.length > 1 && <figcaption>{index === 0 ? 'Start' : 'Finish'}</figcaption>}
         </figure>
       ))}
+      {loops && (
+        <button type="button" className="exercise-loop-toggle" onClick={() => setPaused((current) => !current)}>
+          {paused ? 'Play' : 'Pause'}
+        </button>
+      )}
     </div>
   );
 }
@@ -3501,6 +3508,7 @@ export function ExerciseGuideDialog({
               </section>
             </div>
           )}
+          {guide.photoNote && <p className="exercise-photo-note">{guide.photoNote}</p>}
           {getGuideDiscipline(guide) === 'stretch' && (
             <p className="exercise-guide-safety">
               Move gently and breathe. Aim for mild tension, never pain; stop if you feel pinching, tingling,
@@ -3508,7 +3516,7 @@ export function ExerciseGuideDialog({
             </p>
           )}
 
-          {(guide.source === 'library' || (guide.photoRecordId && !guide.drawing)) && (
+          {(guide.source === 'library' || guide.photoRecordId) && (
             <a
               className="exercise-library-credit"
               href={

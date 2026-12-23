@@ -5702,3 +5702,12 @@ label {
 .progress-empty { padding: 32px 20px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); text-align: center; }
 .progress-empty h2 { margin: 0 0 6px; font-size: 20px; }
 .progress-empty p { margin: 0 0 16px; color: var(--color-text-secondary); }
+
+.exercise-guide-images.loop { position: relative; display: block; width: min(100%, 690px); margin-inline: auto; aspect-ratio: 3 / 2; overflow: hidden; }
+/* The first photo stays put and the second fades in on top, so the picture never dims between the two. */
+.exercise-guide-images.loop figure { position: absolute; inset: 0; min-height: 0; margin: 0; opacity: 0; transition: opacity 180ms ease; }
+.exercise-guide-images.loop figure:first-child,
+.exercise-guide-images.loop figure.is-shown { opacity: 1; }
+.exercise-guide-images.loop img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
+.exercise-loop-toggle { position: absolute; left: 12px; bottom: 12px; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-full); background: rgba(16, 19, 17, 0.85); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.exercise-photo-note { margin: 0; color: var(--color-text-secondary); font-size: 14px; }

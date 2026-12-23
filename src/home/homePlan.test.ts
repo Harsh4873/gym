@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BODY, FIGURES, buildSkeleton, figureImage, figureShapes, poseAt } from './figures';
 import {
   HOME_LOG_STORAGE_KEY,
   HOME_PLAN,
@@ -28,7 +27,6 @@ function memoryStorage(): Storage {
   };
 }
 
-const distance = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 describe('home plan', () => {
   it('has seven days in weekday order', () => {
@@ -50,14 +48,13 @@ describe('home plan', () => {
     expect(names).toContain('In-and-outs');
   });
 
-  it('gives every move a real photo or a drawn figure', () => {
+  it('shows a photo of a person for every move', () => {
     HOME_PLAN.flatMap((day) => day.moves).forEach((move) => {
-      if (move.visual.kind === 'photo') {
-        expect(move.visual.frames.length).toBeGreaterThan(0);
-        move.visual.frames.forEach((frame) => expect(existsSync(resolve('public', frame)), frame).toBe(true));
-      } else {
-        expect(FIGURES[move.visual.id], move.visual.id).toBeDefined();
-      }
+      expect(move.visual.frames.length, move.name).toBeGreaterThan(0);
+      move.visual.frames.forEach((frame) => {
+        expect(frame, move.name).toMatch(/\.jpg$/);
+        expect(existsSync(resolve('public', frame)), frame).toBe(true);
+      });
     });
   });
 
@@ -85,35 +82,6 @@ describe('circuit timeline', () => {
     const steps = buildCircuit(HOME_PLAN[1]);
     const restAfterLastMoveOfRoundOne = steps.find((step) => step.kind === 'rest' && step.previousMoveIndex === 4);
     expect(restAfterLastMoveOfRoundOne).toMatchObject({ moveIndex: 0, round: 2 });
-  });
-});
-
-describe('figures', () => {
-  it('keeps bone lengths fixed through the whole motion', () => {
-    Object.entries(FIGURES).filter(([, spec]) => !spec.frames).forEach(([id, spec]) => {
-      for (let cycle = 0; cycle < 1; cycle += 0.1) {
-        const skeleton = buildSkeleton(poseAt(spec, cycle));
-        const [hip, knee, ankle] = skeleton.legs[1];
-        expect(distance(hip, knee), id).toBeCloseTo(BODY.thigh, 3);
-        expect(distance(knee, ankle), id).toBeCloseTo(BODY.shin, 3);
-        expect(distance(skeleton.hip, skeleton.shoulder), id).toBeCloseTo(BODY.torso, 3);
-      }
-    });
-  });
-
-  it('draws two different pictures for each fixed drawing', () => {
-    const drawn = Object.keys(FIGURES).filter((id) => FIGURES[id].frames);
-    expect(drawn.sort()).toEqual(['ninety-ninety', 'open-book']);
-    drawn.forEach((id) => expect(figureImage(id, 0)).not.toBe(figureImage(id, 0.5)));
-  });
-
-  it('draws finite shapes for every frame', () => {
-    Object.values(FIGURES).forEach((spec) => {
-      figureShapes(spec, 0.37).forEach((shape) => {
-        const numbers = shape.type === 'line' ? shape.points.flat() : shape.type === 'circle' ? shape.c : [shape.x, shape.y];
-        numbers.forEach((value) => expect(Number.isFinite(value)).toBe(true));
-      });
-    });
   });
 });
 
@@ -145,16 +113,5 @@ describe('home log', () => {
     expect(loadHomeLog(storage)).toEqual([]);
     storage.setItem(HOME_LOG_STORAGE_KEY, JSON.stringify([{ id: 1 }, entry('ok', {})]));
     expect(loadHomeLog(storage).map((item) => item.id)).toEqual(['ok']);
-  });
-});
-
-describe('figure framing', () => {
-  it('frames every figure at 4:3 with the floor in view', async () => {
-    const { figureViewBox, FLOOR_Y } = await import('./figures');
-    Object.entries(FIGURES).forEach(([id, spec]) => {
-      const [, y, width, height] = figureViewBox(spec);
-      expect(width / height, id).toBeCloseTo(4 / 3, 5);
-      expect(y + height, id).toBeGreaterThan(FLOOR_Y);
-    });
   });
 });

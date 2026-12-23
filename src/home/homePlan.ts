@@ -1,10 +1,9 @@
 import { daysBetweenDateKeys } from '../program';
-import type { FigureId } from './figures';
 
-/** Library photos are two frames of the same move; drawn figures are animated poses. */
-export type MoveVisual =
-  | { kind: 'photo'; frames: string[] }
-  | { kind: 'figure'; id: FigureId };
+/** Photos of a person doing the move. Two frames play as a loop: start, finish, start. */
+export interface MoveVisual {
+  frames: string[];
+}
 
 export interface HomeMove {
   id: string;
@@ -29,49 +28,48 @@ export interface HomeDay {
   note?: string;
 }
 
-const libraryPhoto = (folder: string): MoveVisual => ({
-  kind: 'photo',
-  frames: [0, 1].map((frame) => `exercises/library/${folder}/${frame}.jpg`),
-});
-const figure = (id: FigureId): MoveVisual => ({ kind: 'figure', id });
+const photos = (...frames: string[]): MoveVisual => ({ frames });
+const libraryPhoto = (folder: string): MoveVisual => photos(...[0, 1].map((frame) => `exercises/library/${folder}/${frame}.jpg`));
+/** Only the starting position matches the move, so it stays still. */
+const startPhoto = (folder: string): MoveVisual => photos(`exercises/library/${folder}/0.jpg`);
 
 /** Every home move, keyed by id. Photo paths are relative to the app's base URL. */
 export const HOME_MOVES = {
   pushUps: { id: 'push-ups', name: 'Push-ups', cue: 'Hands under shoulders, body in one line, chest to the floor.', visual: libraryPhoto('Pushups') },
-  towelCurls: { id: 'towel-curls', name: 'Towel curls', cue: 'Towel under one foot, curl up while the foot pushes down against you.', visual: figure('towel-curl') },
+  towelCurls: { id: 'towel-curls', name: 'Towel curls', cue: 'Towel under one foot, curl up while the foot pushes down against you.', visual: libraryPhoto('Standing_Biceps_Cable_Curl') },
   diamondPushUps: { id: 'diamond-push-ups', name: 'Diamond push-ups', cue: 'Hands together under your chest, elbows tucked back.', visual: libraryPhoto('Push-Ups_-_Close_Triceps_Position') },
-  inAndOuts: { id: 'in-and-outs', name: 'In-and-outs', cue: 'Sit back on your hands, pull knees to chest, then kick them out.', visual: figure('in-and-out') },
-  legRaises: { id: 'leg-raises', name: 'Leg raises', cue: 'Lie flat, legs straight, raise to vertical and lower slowly.', visual: figure('lying-leg-raise') },
-  sissySquats: { id: 'sissy-squats', name: 'Sissy squats', cue: 'Hold a door frame, rise on your toes, knees forward, lean back in one line.', visual: figure('sissy-squat') },
-  doorFrameRows: { id: 'door-frame-rows', name: 'Door-frame rows', cue: 'Grip both sides of the frame, lean back with straight arms, pull your chest in.', visual: figure('door-frame-row') },
+  inAndOuts: { id: 'in-and-outs', name: 'In-and-outs', cue: 'Sit back on your hands, pull knees to chest, then kick them out.', visual: libraryPhoto('Seated_Flat_Bench_Leg_Pull-In') },
+  legRaises: { id: 'leg-raises', name: 'Leg raises', cue: 'Lie flat, legs straight, raise to vertical and lower slowly.', visual: libraryPhoto('Flat_Bench_Lying_Leg_Raise') },
+  sissySquats: { id: 'sissy-squats', name: 'Sissy squats', cue: 'Hold a door frame, rise on your toes, knees forward, lean back in one line.', visual: libraryPhoto('Weighted_Sissy_Squat') },
+  doorFrameRows: { id: 'door-frame-rows', name: 'Door-frame rows', cue: 'Grip both sides of the frame, lean back with straight arms, pull your chest in.', visual: libraryPhoto('Suspended_Row') },
   splitSquats: { id: 'split-squats', name: 'Alternating split squats', cue: 'Long stance, drop the back knee toward the floor, switch legs each rep.', visual: libraryPhoto('Split_Squats') },
-  pikePushUps: { id: 'pike-push-ups', name: 'Pike push-ups', cue: 'Hips high, lower the top of your head toward your hands.', visual: figure('pike-push-up') },
+  pikePushUps: { id: 'pike-push-ups', name: 'Pike push-ups', cue: 'Hips high, lower the top of your head toward your hands.', visual: photos('exercises/home/pike-0.jpg', 'exercises/home/pike-1.jpg') },
   mountainClimbers: { id: 'mountain-climbers', name: 'Mountain climbers', cue: 'High plank, drive knees to chest one at a time, fast.', visual: libraryPhoto('Mountain_Climbers') },
   declinePushUps: { id: 'decline-push-ups', name: 'Decline push-ups', cue: 'Feet up on a chair, hands on the floor, chest down.', visual: libraryPhoto('Decline_Push-Up') },
-  towelHammerCurls: { id: 'towel-hammer-curls', name: 'Towel hammer curls', cue: 'Like towel curls, thumbs up, squeeze at the top.', visual: figure('towel-curl') },
+  towelHammerCurls: { id: 'towel-hammer-curls', name: 'Towel hammer curls', cue: 'Like towel curls, thumbs up, squeeze at the top.', visual: libraryPhoto('Hammer_Curls') },
   chairDips: { id: 'chair-dips', name: 'Chair dips', cue: 'Hands on the chair edge, lower until elbows reach 90°, press up.', visual: libraryPhoto('Bench_Dips') },
-  proneYRaises: { id: 'prone-y-raises', name: 'Prone Y-raises', cue: 'Face down, arms in a Y, thumbs up, lift arms and chest.', visual: figure('prone-y-raise') },
-  shoulderTaps: { id: 'plank-shoulder-taps', name: 'Plank shoulder taps', cue: 'High plank, tap the opposite shoulder, keep hips still.', visual: figure('plank-shoulder-tap') },
-  singleLegRdl: { id: 'single-leg-rdls', name: 'Single-leg RDLs', cue: 'Hinge on one leg, back leg straight, 3 seconds down. Switch legs each round.', visual: figure('single-leg-rdl') },
+  proneYRaises: { id: 'prone-y-raises', name: 'Prone Y-raises', cue: 'Face down, arms in a Y, thumbs up. Lift your arms and chest, keep your legs down.', visual: libraryPhoto('Superman') },
+  shoulderTaps: { id: 'plank-shoulder-taps', name: 'Plank shoulder taps', cue: 'High plank, tap the opposite shoulder, keep hips still.', visual: startPhoto('Push_Up_to_Side_Plank') },
+  singleLegRdl: { id: 'single-leg-rdls', name: 'Single-leg RDLs', cue: 'Hinge on one leg, back leg straight, 3 seconds down. Switch legs each round.', visual: libraryPhoto('Kettlebell_One-Legged_Deadlift') },
   singleLegBridge: { id: 'single-leg-glute-bridges', name: 'Single-leg glute bridges', cue: 'One foot planted, drive hips up and squeeze. Switch legs each round.', visual: libraryPhoto('Single_Leg_Glute_Bridge') },
-  snowAngels: { id: 'reverse-snow-angels', name: 'Reverse snow angels', cue: 'Face down, arms off the floor, sweep from overhead to your hips and back.', visual: figure('reverse-snow-angel') },
+  snowAngels: { id: 'reverse-snow-angels', name: 'Reverse snow angels', cue: 'Face down, arms off the floor, sweep from overhead to your hips and back.', visual: startPhoto('Superman') },
   supermans: { id: 'supermans', name: 'Supermans', cue: 'Face down, lift arms, chest and legs, pause, lower.', visual: libraryPhoto('Superman') },
-  flutterKicks: { id: 'flutter-kicks', name: 'Flutter kicks', cue: 'On your back, legs straight and low, small fast kicks.', visual: figure('flutter-kicks') },
+  flutterKicks: { id: 'flutter-kicks', name: 'Flutter kicks', cue: 'On your back, legs straight and low, small fast kicks.', visual: libraryPhoto('Scissor_Kick') },
   widePushUps: { id: 'wide-push-ups', name: 'Wide push-ups', cue: 'Hands wider than shoulders, chest to the floor.', visual: libraryPhoto('Push-Up_Wide') },
-  slowTowelCurls: { id: 'slow-towel-curls', name: 'Slow towel curls', cue: 'Towel curls with 3 seconds on the way down.', visual: figure('towel-curl') },
-  counterTriceps: { id: 'counter-triceps-extensions', name: 'Counter triceps extensions', cue: 'Hands on a counter edge, bend only the elbows, press back up.', visual: figure('counter-triceps-extension') },
+  slowTowelCurls: { id: 'slow-towel-curls', name: 'Slow towel curls', cue: 'Towel curls with 3 seconds on the way down.', visual: libraryPhoto('Standing_Biceps_Cable_Curl') },
+  counterTriceps: { id: 'counter-triceps-extensions', name: 'Counter triceps extensions', cue: 'Hands on a counter edge, bend only the elbows, press back up.', visual: libraryPhoto('Body_Tricep_Press') },
   reverseCrunches: { id: 'reverse-crunches', name: 'Reverse crunches', cue: 'Knees bent, curl hips off the floor toward your chest.', visual: libraryPhoto('Reverse_Crunch') },
   bicycleCrunches: { id: 'bicycle-crunches', name: 'Bicycle crunches', cue: 'Elbow to opposite knee, other leg straight, alternate.', visual: libraryPhoto('Air_Bike') },
-  calfRaises: { id: 'calf-raises', name: 'Calf raises', cue: 'Hold a wall, rise high on your toes, lower slowly.', visual: figure('calf-raise') },
+  calfRaises: { id: 'calf-raises', name: 'Calf raises', cue: 'Hold a wall, rise high on your toes, lower slowly.', visual: libraryPhoto('Calf_Raise_On_A_Dumbbell') },
   gluteBridges: { id: 'glute-bridges', name: 'Glute bridges', cue: 'Feet flat, drive hips up, squeeze at the top.', visual: libraryPhoto('Butt_Lift_Bridge') },
   sidePlankLeft: { id: 'side-plank-left', name: 'Side plank, left', cue: 'On your left forearm, hips high, hold.', visual: libraryPhoto('Side_Bridge'), hold: true },
   sidePlankRight: { id: 'side-plank-right', name: 'Side plank, right', cue: 'On your right forearm, hips high, hold.', visual: libraryPhoto('Side_Bridge'), hold: true },
   squats: { id: 'squats', name: 'Squats', cue: 'Feet shoulder width, sit back and down, stand tall.', visual: libraryPhoto('Bodyweight_Squat') },
   catCow: { id: 'cat-cow', name: 'Cat-cow', cue: 'On hands and knees, round then arch your back slowly.', visual: libraryPhoto('Cat_Stretch'), hold: true },
-  birdDog: { id: 'bird-dog', name: 'Bird dog', cue: 'Reach opposite arm and leg long, switch halfway.', visual: figure('bird-dog'), hold: true },
-  openBook: { id: 'open-book', name: 'Open book', cue: 'On your side, open the top arm across, follow it with your eyes. Switch halfway.', visual: figure('open-book'), hold: true },
-  ninetyNinety: { id: 'ninety-ninety', name: '90/90 hips', cue: 'Both knees at 90°, sit tall over the front shin. Switch halfway.', visual: figure('ninety-ninety'), hold: true },
-  figureFour: { id: 'figure-four', name: 'Seated figure four', cue: 'Ankle over the other knee, lean forward. Switch halfway.', visual: figure('seated-figure-four'), hold: true },
+  birdDog: { id: 'bird-dog', name: 'Bird dog', cue: 'On hands and knees, stretch one leg back and the opposite arm forward. Switch halfway.', visual: libraryPhoto('Rear_Leg_Raises'), hold: true },
+  lyingTwist: { id: 'lying-twist', name: 'Lying twist', cue: 'On your back, bring one knee across your body and keep both shoulders down. Switch halfway.', visual: libraryPhoto('Knee_Across_The_Body'), hold: true },
+  seatedTwist: { id: 'seated-hip-twist', name: 'Seated hip twist', cue: 'Sit tall, cross one foot over the other leg, and turn toward the raised knee. Switch halfway.', visual: libraryPhoto('Dancers_Stretch'), hold: true },
+  figureFour: { id: 'figure-four', name: 'Lying figure four', cue: 'On your back, ankle over the other knee, pull that leg toward your chest. Switch halfway.', visual: libraryPhoto('Ankle_On_The_Knee'), hold: true },
 } satisfies Record<string, HomeMove>;
 
 const M = HOME_MOVES;
@@ -106,13 +104,13 @@ export const HOME_PLAN: HomeDay[] = [
     weekday: 5, short: 'Sat', title: 'Easy legs and core', standsInFor: 'Rest day',
     workSec: 30, restSec: 30, rounds: 1,
     moves: [M.calfRaises, M.gluteBridges, M.sidePlankLeft, M.sidePlankRight, M.squats],
-    note: 'Easy pace. Badminton or a walk fits around it.',
+    note: 'Keep an easy pace.',
   },
   {
     weekday: 6, short: 'Sun', title: 'Mobility', standsInFor: 'Rest day',
     workSec: 45, restSec: 15, rounds: 1,
-    moves: [M.catCow, M.birdDog, M.openBook, M.ninetyNinety, M.figureFour],
-    note: 'Walk or badminton today, then this stretch flow.',
+    moves: [M.catCow, M.birdDog, M.lyingTwist, M.seatedTwist, M.figureFour],
+    note: 'A slow stretch for the end of the week.',
   },
 ];
 

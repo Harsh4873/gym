@@ -56,14 +56,14 @@ describe('stretch guide artwork', () => {
     <ExerciseGuideDialog guide={guide(id)} saved={false} onClose={() => undefined} />,
   );
 
-  it('shows a drawn 90/90 position without a photo credit', () => {
+  it('says when the photos are a close variation of the stretch', () => {
     const html = dialog('ninety-ninety-front');
-    expect(html).toContain('data:image/svg+xml,');
+    expect(html).toContain('Dancers_Stretch/0.jpg');
+    expect(html).toContain('The photos show another seated stretch for the same hip muscles.');
     expect(html).not.toContain('No picture');
     expect(html).toContain('The outer hip of the front leg.');
     expect(html).toContain('<img');
-    expect(html).toContain('<figcaption>Start</figcaption>');
-    expect(html).not.toContain('Photos from Free Exercise DB');
+    expect(html).toContain('Photos from Free Exercise DB');
     expect(html).not.toContain('POSITION DIAGRAM');
     expect(html).not.toContain('ANGLED VIEW');
   });

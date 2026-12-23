@@ -1,4 +1,3 @@
-import { figureImage } from './home/figures';
 import stretchAdditions from './stretchAdditions.json';
 import { STRETCH_COACHING, type StretchCoaching } from './stretchCoaching';
 
@@ -34,8 +33,8 @@ export interface ExerciseGuide {
   assisted?: boolean;
   aliases?: string[];
   photoRecordId?: string;
-  /** Drawn in the app because the photo set has no match. */
-  drawing?: string;
+  /** Shown when the photos are a close variation instead of the exact position. */
+  photoNote?: string;
   source: ExerciseGuideSource;
   family: ExerciseGuideFamily;
   category: string;
@@ -61,15 +60,10 @@ function exercisePhotoUrls(record: FreeExerciseRecord): string[] {
   return record.images.map((image) => `${import.meta.env.BASE_URL}exercises/library/${image}`);
 }
 
-const drawn = (id: string): string[] => [figureImage(id, 0), figureImage(id, 0.5)];
+const libraryPhotos = (id: string): string[] => [0, 1].map((index) => `${import.meta.env.BASE_URL}exercises/library/${id}/${index}.jpg`);
 
-function getSupplementalStretchImages(entry: { photoRecordId?: string; drawing?: string }): string[] {
-  if (entry.drawing) {
-    return drawn(entry.drawing);
-  }
-  return entry.photoRecordId
-    ? [0, 1].map((index) => `${import.meta.env.BASE_URL}exercises/library/${entry.photoRecordId}/${index}.jpg`)
-    : [];
+function getSupplementalStretchImages(entry: { photoRecordId?: string }): string[] {
+  return entry.photoRecordId ? libraryPhotos(entry.photoRecordId) : [];
 }
 
 const BANNED_AB = /^(ab roller|dead bug|pallof press)$/i;
@@ -98,7 +92,7 @@ const CUSTOM_GUIDES: ExerciseGuide[] = [
     primaryMuscles: entry.primaryMuscles, secondaryMuscles: entry.secondaryMuscles,
     equipment: entry.equipment, instructions: entry.instructions, aliases: entry.aliases,
     images: getSupplementalStretchImages(entry), photoRecordId: entry.photoRecordId,
-    ...(entry.drawing ? { drawing: entry.drawing } : {}),
+    ...(entry.photoNote ? { photoNote: entry.photoNote } : {}),
     coaching: { ...entry, mode: 'stretch', tags: entry.aliases },
   })),
   {
@@ -117,7 +111,7 @@ const CUSTOM_GUIDES: ExerciseGuide[] = [
       'Inhale and open your chest while tipping your pelvis. Keep the movement smooth and avoid cranking into your lower back.',
       'Move slowly between the two positions for the planned rounds. Stop if the motion causes sharp or radiating pain.',
     ],
-    images: [0, 1].map((index) => `${import.meta.env.BASE_URL}exercises/library/Cat_Stretch/${index}.jpg`),
+    images: libraryPhotos('Cat_Stretch'),
     photoRecordId: 'Cat_Stretch',
   },
   {
@@ -136,8 +130,9 @@ const CUSTOM_GUIDES: ExerciseGuide[] = [
       'Pause while keeping a long line from the fingertips through the heel, then return with control.',
       'Alternate sides. Make the range smaller if you cannot keep your torso still or if your back feels pinched.',
     ],
-    images: drawn('bird-dog'),
-    drawing: 'bird-dog',
+    images: libraryPhotos('Rear_Leg_Raises'),
+    photoRecordId: 'Rear_Leg_Raises',
+    photoNote: 'The photos show the leg. Reach the opposite arm forward at the same time.',
   },
   {
     id: 'custom:open-book-t-spine',
@@ -155,8 +150,9 @@ const CUSTOM_GUIDES: ExerciseGuide[] = [
       'Pause where the mid-back feels the stretch. The rotation should come from the ribcage, not from the lower back or the hips.',
       'Return with control and repeat, then switch sides. Keep the bottom arm and both knees in contact with the floor throughout.',
     ],
-    images: drawn('open-book'),
-    drawing: 'open-book',
+    images: libraryPhotos('Knee_Across_The_Body'),
+    photoRecordId: 'Knee_Across_The_Body',
+    photoNote: 'The photos show a similar twist on your back, with the knee crossing over.',
   },
 ];
 
