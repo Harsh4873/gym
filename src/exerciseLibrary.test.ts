@@ -189,11 +189,11 @@ describe('catalog and photo integrity', () => {
 });
 
 describe('supplemental stretches and muscle selection', () => {
-  it('adds 24 coached stretches with local photos and gives custom photos priority', () => {
+  it('adds 24 coached stretches with local photos, or a drawing where no photo matches', () => {
     expect(stretchAdditions).toHaveLength(24);
     expect(stretchAdditions.filter((entry) => entry.photoRecordId)).toHaveLength(24);
     const custom = getCustomExerciseGuides();
-    const customPhotoIds = ['standing-quad', 'seated-figure-four', 'ninety-ninety-front'];
+    const drawnIds = ['standing-quad', 'seated-figure-four', 'ninety-ninety-front'];
     for (const entry of stretchAdditions) {
       const result = custom.find((item) => item.id === `custom:${entry.id}`)!;
       expect(result, entry.name).toBeDefined();
@@ -203,29 +203,25 @@ describe('supplemental stretches and muscle selection', () => {
       expect(result.coaching?.feel).toBeTruthy();
       expect(result.family).toBe('stretch');
       expect(result.coaching?.mode).toBe('stretch');
-      expect(result.images.every((image) => /\.(jpg|png)$/.test(image))).toBe(true);
-      const usesCustomPhoto = customPhotoIds.includes(entry.id);
-      expect(result.images, entry.id).toHaveLength(usesCustomPhoto ? 1 : 2);
-      if (usesCustomPhoto) {
-        expect(result.images[0]).toBe(`${import.meta.env.BASE_URL}exercises/${entry.id}.jpg`);
+      expect(result.images, entry.id).toHaveLength(2);
+      if (drawnIds.includes(entry.id)) {
+        expect(result.images.every((image) => image.startsWith('data:image/svg+xml,')), entry.id).toBe(true);
+        expect(result.images[0]).not.toBe(result.images[1]);
       } else {
         expect(result.images).toEqual([0, 1].map((index) =>
           `${import.meta.env.BASE_URL}exercises/library/${entry.photoRecordId}/${index}.jpg`));
-      }
-      for (const image of result.images) {
-        const filename = resolve('public', image.replace(import.meta.env.BASE_URL, ''));
-        expect(existsSync(filename), image).toBe(true);
-        const bytes = readFileSync(filename);
-        expect(bytes.length, image).toBeGreaterThan(1000);
-        expect(bytes.subarray(0, 2).toString('hex'), image).toBe('ffd8');
-        if (usesCustomPhoto) {
-          expect(bytes.length, image).toBeLessThan(300_000);
+        for (const image of result.images) {
+          const filename = resolve('public', image.replace(import.meta.env.BASE_URL, ''));
+          expect(existsSync(filename), image).toBe(true);
+          const bytes = readFileSync(filename);
+          expect(bytes.length, image).toBeGreaterThan(1000);
+          expect(bytes.subarray(0, 2).toString('hex'), image).toBe('ffd8');
         }
       }
       expect(getGuideRegions(result).length, entry.name).toBeGreaterThan(0);
     }
     expect(new Set(custom.map((item) => item.id)).size).toBe(custom.length);
-    expect(custom.find((item) => item.id === 'custom:cat-cow')?.images).toEqual([`${import.meta.env.BASE_URL}exercises/cat-cow.jpg`]);
+    expect(custom.find((item) => item.id === 'custom:cat-cow')?.images).toEqual([0, 1].map((index) => `${import.meta.env.BASE_URL}exercises/library/Cat_Stretch/${index}.jpg`));
   });
 
   it('shows held and active supplemental movements together as stretches', () => {
@@ -234,8 +230,8 @@ describe('supplemental stretches and muscle selection', () => {
     expect(getGuideDiscipline(custom.find((item) => item.id === 'custom:adductor-rockback')!)).toBe(
       'stretch',
     );
-    expect(custom.filter((item) => item.photoRecordId)).toHaveLength(24);
-    expect(custom.filter((item) => item.customImages?.length)).toHaveLength(3);
+    expect(custom.filter((item) => item.photoRecordId)).toHaveLength(25);
+    expect(custom.filter((item) => item.drawing).map((item) => item.id).sort()).toEqual(['custom:bird-dog', 'custom:ninety-ninety-front', 'custom:open-book-t-spine', 'custom:seated-figure-four', 'custom:standing-quad']);
   });
 
   it('uses precise primary muscle groups instead of mixing thighs, hips, chest, and shoulders', () => {

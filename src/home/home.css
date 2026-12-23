@@ -146,8 +146,6 @@
 .home-kicker {
   color: var(--color-text-tertiary);
   font: 700 12px/1.2 var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .home-hero h1 {
@@ -365,7 +363,6 @@
 
 .circuit-top strong {
   font: 700 14px/1.2 var(--font-mono);
-  letter-spacing: 0.04em;
 }
 
 .circuit-icon {
@@ -406,15 +403,11 @@
   color: var(--canvas);
   background: var(--tone);
   font: 800 13px/1 var(--font-sans);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .circuit-upnext {
   color: var(--color-text-tertiary);
   font: 700 12px/1 var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .circuit-visual {
@@ -613,7 +606,6 @@
   place-items: center;
   padding: 24px;
   background: color-mix(in srgb, var(--canvas) 70%, transparent);
-  backdrop-filter: blur(6px);
 }
 
 .circuit-confirm-card {

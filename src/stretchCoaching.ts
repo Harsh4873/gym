@@ -22,7 +22,7 @@ function stretch(
   return {
     name,
     mode: 'stretch',
-    dose: '15–20 sec each side · 1–2 rounds',
+    dose: '15–20 sec each side, 1–2 rounds',
     feel,
     avoid,
     easier,
@@ -190,7 +190,7 @@ export const STRETCH_COACHING: Record<string, StretchCoaching> = {
       'body only',
       ['thoracic', 'upper back', 'desk'],
     ),
-    dose: '15–20 sec · 1–2 rounds',
+    dose: '15–20 sec, 1–2 rounds',
   },
   Side_Neck_Stretch: stretch(
     'Gentle Side-Neck Stretch',
@@ -219,7 +219,7 @@ export const STRETCH_COACHING: Record<string, StretchCoaching> = {
       'body only',
       ['biceps', 'chest', 'upper body'],
     ),
-    dose: '15–20 sec · 1–2 rounds',
+    dose: '15–20 sec, 1–2 rounds',
   },
   Kneeling_Forearm_Stretch: {
     ...stretch(
@@ -235,7 +235,7 @@ export const STRETCH_COACHING: Record<string, StretchCoaching> = {
       'exercise mat',
       ['wrists', 'forearms', 'hands'],
     ),
-    dose: '15–20 sec · 1–2 rounds',
+    dose: '15–20 sec, 1–2 rounds',
   },
   One_Knee_To_Chest: stretch(
     'Single Knee-to-Chest Stretch',
@@ -277,7 +277,7 @@ export const STRETCH_COACHING: Record<string, StretchCoaching> = {
       'body only',
       ['groin', 'adductors', 'inner thighs', 'hamstrings'],
     ),
-    dose: '15–20 sec · 1–2 rounds',
+    dose: '15–20 sec, 1–2 rounds',
   },
   Childs_Pose: {
     ...stretch(
@@ -293,7 +293,7 @@ export const STRETCH_COACHING: Record<string, StretchCoaching> = {
       'exercise mat',
       ['back', 'lats', 'cool down'],
     ),
-    dose: '20–30 sec · 1–2 rounds',
+    dose: '20–30 sec, 1–2 rounds',
   },
   Standing_Lateral_Stretch: stretch(
     'Standing Side-Body Stretch',
@@ -323,7 +323,7 @@ export const STRETCH_COACHING: Record<string, StretchCoaching> = {
   ),
   Ankle_Circles: move(
     'Supported Ankle Circles',
-    '5–10 circles each way · each ankle',
+    '5–10 circles each way, each ankle',
     'Smooth movement around the ankle.',
     'Rotating your whole leg to make the circle larger.',
     'Sit in a chair and lift one foot instead.',
@@ -336,7 +336,7 @@ export const STRETCH_COACHING: Record<string, StretchCoaching> = {
   ),
   Arm_Circles: move(
     'Arm Circles',
-    '10 sec each direction · 1–2 rounds',
+    '10 sec each direction, 1–2 rounds',
     'Easy movement through both shoulders.',
     'Swinging quickly or shrugging your shoulders toward your ears.',
     'Lower your arms and draw smaller circles.',
@@ -362,7 +362,7 @@ export const STRETCH_COACHING: Record<string, StretchCoaching> = {
   ),
   Standing_Hip_Circles: move(
     'Supported Hip Circles',
-    '5 slow circles each direction · each leg',
+    '5 slow circles each direction, each leg',
     'Controlled rotation at the lifted hip.',
     'Twisting your torso or forcing the knee higher.',
     'Lift the knee less and make a smaller circle.',
@@ -426,7 +426,7 @@ export const STRETCH_COACHING: Record<string, StretchCoaching> = {
       'exercise mat',
       ['glutes', 'hips', 'morning', 'cool down'],
     ),
-    dose: '15–20 sec · 1–2 rounds',
+    dose: '15–20 sec, 1–2 rounds',
   },
   Inchworm: move(
     'Inchworm Walkout',

@@ -18,26 +18,24 @@ import { createEmptyLog, DEFAULT_PREFERENCES } from './storage';
 import type { Exercise } from './types';
 import records from '../public/data/exercises.json';
 
-// Source-render checks only: the repository does not permit browser previews.
 const markup = () => renderToStaticMarkup(<SearchView program={PROGRAM} logs={{}} todayKey="2026-09-14" />);
 
 describe('search controls', () => {
   it('keeps the primary type choices short and free of overflowing numeric badges', () => {
     const html = markup();
     const choices = html.match(/aria-label="Movement type">(.*?)<\/div>/)?.[1] ?? '';
-    expect(choices.replace(/<[^>]*>/g, '')).toBe('StretchStrength');
+    expect(choices.replace(/<[^>]*>/g, '')).toBe('AllStretchStrength');
     expect(html).not.toContain('>Mobility<');
     expect(html).not.toContain('exercise-search-stat');
     expect(html).not.toContain('exercise-search-hero');
     expect(html).not.toContain('exercise-quick-picks');
   });
 
-  it('renders every muscle choice without hiding them in a horizontal scroller', () => {
+  it('offers every muscle and equipment choice next to the search box', () => {
     const html = markup();
-    expect(html).toContain('<legend>Choose a muscle</legend>');
-    for (const region of BODY_REGIONS) expect(html).toContain(`<span>${region.label}</span>`);
-    expect(html).not.toContain('exercise-region-options');
-    expect(html).toContain('exercise-extra-filters');
+    for (const region of BODY_REGIONS) expect(html).toContain(`<option value="${region.id}"`);
+    expect(html).toContain('<option value="body only">None or a mat</option>');
+    expect(html).not.toContain('More filters');
   });
 
   it('provides coached stretches with photos before the larger catalog loads', () => {
@@ -45,7 +43,7 @@ describe('search controls', () => {
     expect(html).toContain('Doorway Chest Stretch');
     expect(html).toContain('Half-Split Hamstring Stretch');
     expect(html).toContain('exercises/library/Groin_and_Back_Stretch/1.jpg');
-    expect(html).not.toContain('Visual guide coming soon');
+    expect(html).not.toContain('No picture');
     expect(html).not.toContain('exercises/positions/');
     expect(html).not.toContain('10-Minute Stretch Video');
     expect(html).not.toContain('stretch-video.png');
@@ -58,15 +56,14 @@ describe('stretch guide artwork', () => {
     <ExerciseGuideDialog guide={guide(id)} saved={false} onClose={() => undefined} />,
   );
 
-  it('shows a dedicated 90/90 photo without diagram chrome or incorrect library credit', () => {
+  it('shows a drawn 90/90 position without a photo credit', () => {
     const html = dialog('ninety-ninety-front');
-    expect(html).toContain('exercise-guide-images single');
-    expect(html).toContain('exercises/ninety-ninety-front.jpg');
-    expect(html).not.toContain('Visual guide coming soon');
+    expect(html).toContain('data:image/svg+xml,');
+    expect(html).not.toContain('No picture');
     expect(html).toContain('The outer hip of the front leg.');
     expect(html).toContain('<img');
-    expect(html).toContain('<figcaption>Movement reference</figcaption>');
-    expect(html).not.toContain('Photo reference: Free Exercise DB');
+    expect(html).toContain('<figcaption>Start</figcaption>');
+    expect(html).not.toContain('Photos from Free Exercise DB');
     expect(html).not.toContain('POSITION DIAGRAM');
     expect(html).not.toContain('ANGLED VIEW');
   });
@@ -77,11 +74,11 @@ describe('stretch guide artwork', () => {
     expect(html).toContain('Groin_and_Back_Stretch/1.jpg');
     expect(html).toContain('<figcaption>Start</figcaption>');
     expect(html).toContain('<figcaption>Finish</figcaption>');
-    expect(html).toContain('Photo reference: Free Exercise DB');
+    expect(html).toContain('Photos from Free Exercise DB');
   });
 
-  it('keeps the custom Cat-Cow photo guide', () => {
-    expect(dialog('cat-cow')).toContain('exercises/cat-cow.jpg');
+  it('shows the real cat stretch photos for Cat-Cow', () => {
+    expect(dialog('cat-cow')).toContain('exercises/library/Cat_Stretch/0.jpg');
   });
 
   it('shows both photographed halves of a combined movement and the stretch safety line', () => {
@@ -94,7 +91,7 @@ describe('stretch guide artwork', () => {
     expect(combinedHtml).toContain('Sit-Up');
     expect(combinedHtml).toContain('Hyperextensions_Back_Extensions/0.jpg');
     expect(combinedHtml).toContain('Sit-Up/1.jpg');
-    expect(combinedHtml).not.toContain('Visual guide coming soon');
+    expect(combinedHtml).not.toContain('No picture');
 
     const bridge = resolvePersonalExerciseGuide('Glute Bridge', library, 'stretch');
     const bridgeHtml = renderToStaticMarkup(
@@ -125,7 +122,7 @@ describe('exercise search deep links', () => {
   });
 
   it('resolves a visual for programmed names and skips names with no guide images', () => {
-    expect(guideForPrefill('Cat-Cow')?.images.some((src) => src.includes('cat-cow'))).toBe(true);
+    expect(guideForPrefill('Cat-Cow')?.images.some((src) => src.includes('Cat_Stretch'))).toBe(true);
     expect(guideForPrefill('Totally Unknown Movement')).toBeNull();
     expect(guideForPrefill('Flat Bench')).toBeNull();
     expect(guideForPrefill('Flat Bench', records as FreeExerciseRecord[])?.images.length).toBeGreaterThan(0);
@@ -240,7 +237,7 @@ describe('search prefill from a logbook exercise', () => {
     );
     expect(html).toContain('value="Cat-Cow"');
     expect(html).toContain('exercise-guide-dialog');
-    expect(html).toContain('exercises/cat-cow.jpg');
+    expect(html).toContain('exercises/library/Cat_Stretch/0.jpg');
     expect(html).toContain('id="exercise-guide-title">Cat-Cow</h2>');
   });
 

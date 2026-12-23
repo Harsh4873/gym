@@ -284,7 +284,7 @@ function CircuitPlayer({
         <div className="circuit-progress"><span style={{ width: '100%' }} /></div>
         <header className="circuit-top">
           <span />
-          <strong>Done · {formatMinutes(totalMs / 1000)}</strong>
+          <strong>Done in {formatMinutes(totalMs / 1000)}</strong>
           <button type="button" className="circuit-icon" aria-label="Close" onClick={() => save(true)}>
             <X aria-hidden="true" />
           </button>
@@ -328,7 +328,7 @@ function CircuitPlayer({
 
   const previousStep = step.kind === 'rest' ? steps[index - 1] : undefined;
   const previousMove = step.previousMoveIndex !== undefined ? day.moves[step.previousMoveIndex] : undefined;
-  const stageLabel = step.kind === 'work' ? (move.hold ? 'Hold' : 'Go · max reps') : step.kind === 'rest' ? 'Rest' : 'Get ready';
+  const stageLabel = step.kind === 'work' ? (move.hold ? 'Hold' : 'As many reps as you can') : step.kind === 'rest' ? 'Rest' : 'Get ready';
   const tone = step.kind === 'work' ? 'work' : step.kind === 'rest' ? 'rest' : 'ready';
 
   return (
@@ -339,7 +339,7 @@ function CircuitPlayer({
           <X aria-hidden="true" />
         </button>
         <strong>
-          {day.rounds > 1 ? `Round ${step.round}/${day.rounds} · ` : ''}Move {step.moveIndex + 1}/{day.moves.length}
+          {day.rounds > 1 ? `Round ${step.round} of ${day.rounds}, m` : 'M'}ove {step.moveIndex + 1} of {day.moves.length}
         </strong>
         <span className="circuit-top-spacer" />
       </header>
@@ -456,7 +456,7 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
           </button>
           <div className="home-hero-text">
             <span className="home-kicker">
-              {WEEKDAY_NAMES[dayIndex]}{dayIndex === todayIndex ? ' · Today' : ''} · Home
+              {WEEKDAY_NAMES[dayIndex]}{dayIndex === todayIndex ? ', today' : ''}
             </span>
             <h1 id="home-title">{day.title}</h1>
           </div>
@@ -465,13 +465,13 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
           </button>
         </div>
         <p className="home-meta">
-          {formatMinutes(seconds)} · {day.moves.length} moves{day.rounds > 1 ? ` × ${day.rounds} rounds` : ''} · {day.workSec}s on / {day.restSec}s rest
+          {formatMinutes(seconds)}, {day.moves.length} moves{day.rounds > 1 ? `, ${day.rounds} rounds` : ''}, {day.workSec}s on and {day.restSec}s rest
         </p>
         <button type="button" className="home-start" onClick={start}>
           <Play aria-hidden="true" /> Start
         </button>
         <p className="home-note">
-          {day.note ?? `Same muscles as ${day.standsInFor}, so you can swap this day with the gym.`}
+          {day.note ?? `Same muscles as the gym plan for ${WEEKDAY_NAMES[day.weekday]}, so do whichever suits you.`}
         </p>
       </div>
 
@@ -486,7 +486,7 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
                 <strong>{item.name}</strong>
                 <p>{item.cue}</p>
                 {!item.hold && last && (
-                  <span className="home-move-last">Last: {last.map((value) => value ?? '–').join(' · ')}</span>
+                  <span className="home-move-last">Last: {last.map((value) => value ?? '–').join(', ')}</span>
                 )}
               </div>
             </li>
@@ -500,10 +500,10 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
           <ul>
             {recent.map((entry) => (
               <li key={entry.id}>
-                <span>{HOME_PLAN[entry.weekday]?.short ?? ''} · {entry.dateKey.slice(5).replace('-', '/')}</span>
+                <span>{HOME_PLAN[entry.weekday]?.short ?? ''} {entry.dateKey.slice(5).replace('-', '/')}</span>
                 <span>{entry.title}</span>
                 <strong>
-                  {Object.values(entry.reps).reduce((sum, values) => sum + totalReps(values), 0)} reps{entry.completed ? '' : ' · partial'}
+                  {Object.values(entry.reps).reduce((sum, values) => sum + totalReps(values), 0)} reps{entry.completed ? '' : ', stopped early'}
                 </strong>
               </li>
             ))}

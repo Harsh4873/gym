@@ -399,7 +399,7 @@ export function ExerciseSheetLead({
                     onClick={() => onSelectDate?.(session.dateKey)}
                   >
                     <strong>{formatShortDate(session.dateKey)}</strong>
-                    <span>{session.sets.map(describeSet).join(' · ')}</span>
+                    <span>{session.sets.map(describeSet).join(', ')}</span>
                   </button>
                 </li>
               ))}

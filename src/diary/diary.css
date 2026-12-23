@@ -43,7 +43,7 @@
 .dy-head h1 {
   margin: 0;
   font-size: 28px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
@@ -56,7 +56,7 @@
 .dy-card {
   padding: 16px;
   border: 1px solid var(--dy-line);
-  border-radius: 18px;
+  border-radius: 14px;
   background: var(--dy-card);
 }
 
@@ -103,7 +103,7 @@
 
 .dy-week-days small {
   color: var(--dy-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -147,7 +147,7 @@
 .dy-equation b {
   display: block;
   font-size: 26px;
-  font-weight: 750;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -220,9 +220,7 @@
 .dy-bw-text > span {
   color: var(--dy-muted);
   font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 600;
 }
 
 .dy-bw-text b {
@@ -506,11 +504,11 @@
   width: 100%;
   min-height: 52px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 14px;
   color: var(--dy-accent-ink);
   background: var(--dy-accent);
   font-size: 16px;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .dy-complete-button:disabled,
@@ -580,7 +578,7 @@
   color: var(--dy-accent-ink);
   background: var(--dy-accent);
   box-shadow: var(--shadow-md);
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .dy-fab span {
@@ -597,7 +595,7 @@
   min-height: 50px;
   padding: 0 8px 0 16px;
   border: 1px solid var(--dy-line);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--dy-card);
   box-shadow: var(--shadow-md);
 }
@@ -648,7 +646,7 @@ body.dy-locked {
   padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   border: 1px solid var(--dy-line);
   border-bottom: 0;
-  border-radius: 22px 22px 0 0;
+  border-radius: 14px 14px 0 0;
   color: var(--dy-text);
   background: var(--dy-card);
   animation: dy-up var(--duration-slow) var(--ease-standard);
@@ -686,7 +684,7 @@ body.dy-locked {
 .dy-sheet-head h2 {
   margin: 0;
   font-size: 18px;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .dy-sheet-head p {
@@ -738,9 +736,7 @@ body.dy-locked {
 .dy-last > span {
   color: var(--dy-muted);
   font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 600;
 }
 
 .dy-last > div {
@@ -775,9 +771,7 @@ body.dy-locked {
 .dy-stepper > span {
   color: var(--dy-muted);
   font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 600;
 }
 
 .dy-stepper > div {
@@ -819,7 +813,7 @@ body.dy-locked {
   background: transparent;
   font: inherit;
   font-size: 24px;
-  font-weight: 750;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: center;
   appearance: textfield;
@@ -973,7 +967,7 @@ body.dy-locked {
 
 .dy-chart small {
   color: var(--dy-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -1001,3 +995,6 @@ body.dy-locked {
 
 .dy-swap { display: flex; align-items: center; gap: 8px; padding: 0 16px 12px; font-size: 0.8rem; }
 .dy-swap select { max-width: 230px; padding: 5px 8px; border: 1px solid var(--color-border); border-radius: 6px; color: inherit; background: var(--color-surface); }
+
+.dy-summary h2 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
+.dy-summary h2 small { color: var(--color-text-tertiary); font-size: 12px; font-weight: 400; }

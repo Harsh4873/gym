@@ -52,8 +52,8 @@ export function Diary(props: DiaryProps) {
   return (
     <div className="dy">
       <header className="dy-head">
-        <h1>Diary</h1>
-        <span>{formatDay(diary.selectedDate, diary.todayKey)} · {sessionDisplayLabel(diary.session)}</span>
+        <h1>{formatDay(diary.selectedDate, diary.todayKey)}</h1>
+        <span>{sessionDisplayLabel(diary.session)}</span>
       </header>
       <WeekStrip diary={diary} />
 
@@ -97,7 +97,7 @@ export function Diary(props: DiaryProps) {
       })}
 
       {!diary.log.daySkipped && diary.items.length === 0 && (
-        <section className="dy-card dy-empty">{diary.session === 'Rest / Walk / Badminton' ? 'Rest day · walk or badminton if you like. Nothing to log.' : 'Nothing is planned for this day.'}</section>
+        <section className="dy-card dy-empty">{diary.session === 'Rest / Walk / Badminton' ? 'Rest day. Nothing to log.' : 'Nothing is planned for this day.'}</section>
       )}
 
       <NotesCard key={diary.selectedDate} diary={diary} />
@@ -108,8 +108,8 @@ export function Diary(props: DiaryProps) {
           <div>
             <strong>Workout complete</strong>
             <span>
-              {diary.stats.done} sets · {diary.stats.volume.toLocaleString()} lb moved
-              {diary.durationSeconds > 0 ? ` · ${Math.round(diary.durationSeconds / 60)} min` : ''}
+              {diary.stats.done} sets, {diary.stats.volume.toLocaleString()} lb moved
+              {diary.durationSeconds > 0 ? `, ${Math.round(diary.durationSeconds / 60)} min` : ''}
             </span>
           </div>
           <button type="button" onClick={diary.reopen}>Reopen</button>
@@ -211,7 +211,7 @@ function Summary({ diary }: { diary: DiaryState }) {
     : diary.durationSeconds > 0 ? `${Math.round(diary.durationSeconds / 60)}m` : '—';
   return (
     <section className="dy-card dy-summary" aria-label="Sets remaining">
-      <h2>Sets remaining</h2>
+      <h2>Sets remaining{diary.items.some((item) => item.exercise.target.setStructure) ? <small>Warm-up sets aren’t counted</small> : null}</h2>
       <div className="dy-equation">
         <div><b>{stats.planned}</b><span>Planned</span></div>
         <i>−</i>
@@ -323,15 +323,15 @@ function Sparkline({ values }: { values: number[] }) {
 }
 
 function setRole(exercise: Exercise, index: number): string {
-  if (exercise.target.setStructure === 'upper-drop') return ['Warmup', 'Main', 'Heavy', 'Drop'][index] ?? `Set ${index + 1}`;
-  if (exercise.target.setStructure === 'legs') return ['Warmup', 'Main', 'Heavy'][index] ?? `Set ${index + 1}`;
+  if (exercise.target.setStructure === 'upper-drop') return ['Warm-up', 'Main', 'Heavy', 'Drop'][index] ?? `Set ${index + 1}`;
+  if (exercise.target.setStructure === 'legs') return ['Warm-up', 'Main', 'Heavy'][index] ?? `Set ${index + 1}`;
   return `Set ${index + 1}`;
 }
 
 function DiaryRow({ item, onOpen, onSwap }: { item: DiaryItem; onOpen: () => void; onSwap: (alternative: Exercise) => void }) {
   const complete = item.filledCount >= item.sets.length;
   const firstPrevious = item.previous[0];
-  const lastTime = firstPrevious ? `Last ${formatLoggedSet(firstPrevious, item.loadType, item.isStretch)}` : 'New';
+  const lastTime = firstPrevious ? `Last time ${formatLoggedSet(firstPrevious, item.loadType, item.isStretch)}` : '';
   return (
     <li>
       <button type="button" className={`dy-row ${item.skipped ? 'skipped' : ''}`} onClick={onOpen}>
@@ -340,7 +340,7 @@ function DiaryRow({ item, onOpen, onSwap }: { item: DiaryItem; onOpen: () => voi
           <b>{item.exercise.name}</b>
           <small>
             {targetLabel(item.exercise, item.isStretch)}
-            {!item.isStretch && item.loadType === 'bodyweight' ? ' · BW' : ''} · {lastTime}
+            {!item.isStretch && item.loadType === 'bodyweight' ? ', body weight' : ''}{lastTime ? `. ${lastTime}` : ''}
           </small>
         </span>
         <span className={`dy-count ${complete ? 'done' : item.filledCount ? 'part' : ''}`}>
@@ -481,7 +481,7 @@ function LogSheet({
           {item.thumb ? <img src={item.thumb} alt="" /> : <span className="dy-thumb big"><Dumbbell aria-hidden="true" /></span>}
           <div>
             <h2>{item.exercise.name}</h2>
-            <p>{targetLabel(item.exercise, item.isStretch)}{item.restSeconds > 0 ? ` · ${item.restSeconds}s rest` : ''}</p>
+            <p>{targetLabel(item.exercise, item.isStretch, true)}{item.restSeconds > 0 ? `. Rest ${item.restSeconds}s` : ''}</p>
           </div>
           <button type="button" className="dy-icon" aria-label="How to do it" onClick={onShowGuide}><Info aria-hidden="true" /></button>
           <button type="button" className="dy-icon" aria-label="Close" onClick={onClose}><X aria-hidden="true" /></button>

@@ -33,7 +33,6 @@ const libraryPhoto = (folder: string): MoveVisual => ({
   kind: 'photo',
   frames: [0, 1].map((frame) => `exercises/library/${folder}/${frame}.jpg`),
 });
-const stillPhoto = (file: string): MoveVisual => ({ kind: 'photo', frames: [`exercises/${file}`] });
 const figure = (id: FigureId): MoveVisual => ({ kind: 'figure', id });
 
 /** Every home move, keyed by id. Photo paths are relative to the app's base URL. */
@@ -68,43 +67,43 @@ export const HOME_MOVES = {
   sidePlankLeft: { id: 'side-plank-left', name: 'Side plank, left', cue: 'On your left forearm, hips high, hold.', visual: libraryPhoto('Side_Bridge'), hold: true },
   sidePlankRight: { id: 'side-plank-right', name: 'Side plank, right', cue: 'On your right forearm, hips high, hold.', visual: libraryPhoto('Side_Bridge'), hold: true },
   squats: { id: 'squats', name: 'Squats', cue: 'Feet shoulder width, sit back and down, stand tall.', visual: libraryPhoto('Bodyweight_Squat') },
-  catCow: { id: 'cat-cow', name: 'Cat-cow', cue: 'On hands and knees, round then arch your back slowly.', visual: stillPhoto('cat-cow.jpg'), hold: true },
-  birdDog: { id: 'bird-dog', name: 'Bird dog', cue: 'Reach opposite arm and leg long, switch halfway.', visual: stillPhoto('bird-dog.jpg'), hold: true },
-  openBook: { id: 'open-book', name: 'Open book', cue: 'On your side, open the top arm across, follow it with your eyes. Switch halfway.', visual: stillPhoto('open-book-t-spine.png'), hold: true },
-  ninetyNinety: { id: 'ninety-ninety', name: '90/90 hips', cue: 'Both knees at 90°, sit tall over the front shin. Switch halfway.', visual: stillPhoto('ninety-ninety-front.jpg'), hold: true },
-  figureFour: { id: 'figure-four', name: 'Seated figure four', cue: 'Ankle over the other knee, lean forward. Switch halfway.', visual: stillPhoto('seated-figure-four.jpg'), hold: true },
+  catCow: { id: 'cat-cow', name: 'Cat-cow', cue: 'On hands and knees, round then arch your back slowly.', visual: libraryPhoto('Cat_Stretch'), hold: true },
+  birdDog: { id: 'bird-dog', name: 'Bird dog', cue: 'Reach opposite arm and leg long, switch halfway.', visual: figure('bird-dog'), hold: true },
+  openBook: { id: 'open-book', name: 'Open book', cue: 'On your side, open the top arm across, follow it with your eyes. Switch halfway.', visual: figure('open-book'), hold: true },
+  ninetyNinety: { id: 'ninety-ninety', name: '90/90 hips', cue: 'Both knees at 90°, sit tall over the front shin. Switch halfway.', visual: figure('ninety-ninety'), hold: true },
+  figureFour: { id: 'figure-four', name: 'Seated figure four', cue: 'Ankle over the other knee, lean forward. Switch halfway.', visual: figure('seated-figure-four'), hold: true },
 } satisfies Record<string, HomeMove>;
 
 const M = HOME_MOVES;
 
 export const HOME_PLAN: HomeDay[] = [
   {
-    weekday: 0, short: 'Mon', title: 'Chest · Biceps · Triceps · Abs', standsInFor: 'Mon CBAT',
+    weekday: 0, short: 'Mon', title: 'Chest, biceps, triceps, abs', standsInFor: 'Mon CBAT',
     workSec: 30, restSec: 30, rounds: 2,
     moves: [M.pushUps, M.towelCurls, M.diamondPushUps, M.inAndOuts, M.legRaises],
   },
   {
-    weekday: 1, short: 'Tue', title: 'Legs · Back · Shoulders · Abs', standsInFor: 'Tue LBSA',
+    weekday: 1, short: 'Tue', title: 'Legs, back, shoulders, abs', standsInFor: 'Tue LBSA',
     workSec: 30, restSec: 30, rounds: 2,
     moves: [M.sissySquats, M.doorFrameRows, M.splitSquats, M.pikePushUps, M.mountainClimbers],
   },
   {
-    weekday: 2, short: 'Wed', title: 'Chest · Biceps · Triceps · Shoulders', standsInFor: 'Wed CBTS',
+    weekday: 2, short: 'Wed', title: 'Chest, biceps, triceps, shoulders', standsInFor: 'Wed CBTS',
     workSec: 30, restSec: 30, rounds: 2,
     moves: [M.declinePushUps, M.towelHammerCurls, M.chairDips, M.proneYRaises, M.shoulderTaps],
   },
   {
-    weekday: 3, short: 'Thu', title: 'Legs · Back · Shoulders · Abs', standsInFor: 'Thu LBSA',
+    weekday: 3, short: 'Thu', title: 'Legs, back, shoulders, abs', standsInFor: 'Thu LBSA',
     workSec: 30, restSec: 30, rounds: 2,
     moves: [M.singleLegRdl, M.singleLegBridge, M.snowAngels, M.supermans, M.flutterKicks],
   },
   {
-    weekday: 4, short: 'Fri', title: 'Chest · Biceps · Triceps · Abs', standsInFor: 'Fri CBAT',
+    weekday: 4, short: 'Fri', title: 'Chest, biceps, triceps, abs', standsInFor: 'Fri CBAT',
     workSec: 30, restSec: 30, rounds: 2,
     moves: [M.widePushUps, M.slowTowelCurls, M.counterTriceps, M.reverseCrunches, M.bicycleCrunches],
   },
   {
-    weekday: 5, short: 'Sat', title: 'Easy legs · Core', standsInFor: 'Rest day',
+    weekday: 5, short: 'Sat', title: 'Easy legs and core', standsInFor: 'Rest day',
     workSec: 30, restSec: 30, rounds: 1,
     moves: [M.calfRaises, M.gluteBridges, M.sidePlankLeft, M.sidePlankRight, M.squats],
     note: 'Easy pace. Badminton or a walk fits around it.',

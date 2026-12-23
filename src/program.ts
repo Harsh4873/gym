@@ -26,16 +26,29 @@ export const REST_DAY_SESSION: SessionId = 'Rest / Walk / Badminton';
 export const PROGRAM_SESSION_IDS: SessionId[] = [...SESSION_IDS, BRIDGE_SESSION, REST_DAY_SESSION];
 
 export const SESSION_MUSCLE_LABELS: Partial<Record<SessionId, string>> = {
-  'Mon CBAT': 'Chest · Biceps · Abs · Triceps',
-  'Tue LBSA': 'Legs · Back · Shoulders · Abs',
-  'Wed CBTS': 'Chest · Biceps · Triceps · Shoulders',
-  'Thu LBSA': 'Legs · Back · Shoulders · Abs',
-  'Fri CBAT': 'Chest · Biceps · Abs · Triceps',
-  'Dec 18 Bridge': 'Chest · Back · Legs · Abs',
+  'Mon CBAT': 'Chest, biceps, abs, triceps',
+  'Tue LBSA': 'Legs, back, shoulders, abs',
+  'Wed CBTS': 'Chest, biceps, triceps, shoulders',
+  'Thu LBSA': 'Legs, back, shoulders, abs',
+  'Fri CBAT': 'Chest, biceps, abs, triceps',
+  'Dec 18 Bridge': 'Chest, back, legs, abs',
 };
 
 export function sessionDisplayLabel(session: string): string {
-  return SESSION_MUSCLE_LABELS[session as SessionId] ? `${session} · ${SESSION_MUSCLE_LABELS[session as SessionId]}` : session;
+  if (session === REST_DAY_SESSION) return 'Rest day';
+  const known = SESSION_MUSCLE_LABELS[session as SessionId];
+  if (known) return known;
+  // Codes from the older rotation.
+  if (session.startsWith('CBL ')) return 'Chest, back, legs';
+  if (session.startsWith('SARMS ')) return 'Shoulders and arms';
+  if (/^(?:Upper|Lower) [ABC]$/.test(session)) return `${session.slice(0, 5)} body`;
+  return session;
+}
+
+/** One word for a calendar square: the first muscle group, or Rest. */
+export function sessionShortLabel(session: string): string {
+  if (session === REST_DAY_SESSION) return 'Rest';
+  return session.startsWith('SARMS ') ? 'Arms' : sessionDisplayLabel(session).split(/[ ,]/)[0];
 }
 
 export const CYCLE_LENGTH = SESSION_IDS.length;
@@ -44,7 +57,7 @@ export const CYCLE_ANCHOR_DATE = '2026-11-21';
 export const CYCLE_ANCHOR_SESSION: LegacySessionId = 'CBL R3';
 export const PROGRAM_TIME_ZONE = 'America/Chicago';
 export const PROGRAM_NOTES =
-  'Upper: 1 warmup, 1 main, 1 heavy + drop set. Push the heavy and drop sets close to failure. Legs: stop 1-2 reps shy of failure for badminton. Abs: 3 sets of 10-15.';
+  'Upper body: one warm-up set, one main set, then one heavy set with a drop set, both close to failure. Legs: stop 1–2 reps before failure. Abs: 3 sets of 10–15.';
 
 export function isWeekday(value: string): value is Weekday {
   return (WEEK_DAYS as readonly string[]).includes(value);

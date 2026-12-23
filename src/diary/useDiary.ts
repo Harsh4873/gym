@@ -92,13 +92,14 @@ function readRest(): RestState | null {
   }
 }
 
-export function targetLabel(exercise: Exercise, isStretch: boolean): string {
+export function targetLabel(exercise: Exercise, isStretch: boolean, withNote = false): string {
   const { sets, repMin, repMax } = exercise.target;
   if (isStretch) return sets && sets > 1 ? `${sets} rounds` : '1 round';
   const reps = repMin && repMax && repMin !== repMax ? `${repMin}–${repMax}` : String(repMax ?? repMin ?? '');
-  const note = exercise.target.setStructure === 'upper-drop' ? '1 warmup · 1 main · 1 heavy + drop set'
-    : exercise.target.setStructure === 'legs' ? 'stop 1-2 reps shy of failure' : '';
-  return [sets ? `${sets} sets` : '', reps ? `${reps} reps` : '', note].filter(Boolean).join(' · ');
+  const note = exercise.target.setStructure === 'upper-drop' ? 'warm-up, main, heavy, drop'
+    : exercise.target.setStructure === 'legs' ? 'stop 1–2 reps before failure' : '';
+  const amount = sets && reps ? `${sets} sets of ${reps}` : sets ? `${sets} sets` : reps ? `${reps} reps` : '';
+  return withNote && note ? `${amount}: ${note}` : amount;
 }
 
 function sectionLabelFor(exercise: Exercise, session: string): string {

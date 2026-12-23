@@ -27,22 +27,16 @@ import {
   Dumbbell,
   ExternalLink,
   Flame,
-  Gauge,
   GripVertical,
-  Headphones,
   Image as ImageIcon,
   Link2,
   ListChecks,
   LoaderCircle,
-  LogIn,
-  LogOut,
   Medal,
   Moon,
   Pause,
-  Pencil,
   Play,
   Plus,
-  RefreshCw,
   RotateCcw,
   Search,
   Settings,
@@ -107,6 +101,7 @@ import {
   sectionFieldsForAddedExercise,
   swapOptions,
   sessionDisplayLabel,
+  sessionShortLabel,
   PROGRAM_SESSION_IDS,
   SESSION_IDS,
   LEGACY_CYCLE_SESSION_IDS,
@@ -117,7 +112,6 @@ import {
   SPLIT_SCHEDULE_START,
   WEEKLY_SCHEDULE_START,
   isScheduleRestDay,
-  WEEK_DAYS,
 } from './program';
 import {
   createEmptyExerciseDetail,
@@ -133,9 +127,9 @@ import {
   serializeGymBackup,
 } from './storage';
 import { useGymSync, type GymSyncController, type GymSyncStatus } from './useGymSync';
-import { ActionSheet, BlockBoard, ExerciseSheetLead, MiniRing, ProgressRing, Sparkline, useSheetHistory } from './board';
-import { buildPersonalRecords, collectExerciseSessions, heatmapWeeks, quickSetValues, workingSets } from './insights';
-import { DEFAULT_LAYOUT, LOGBOOK_BLOCKS, loadLayout, saveLayout, type BlockId, type BoardLayout } from './layout';
+import { ActionSheet, BlockBoard, ExerciseSheetLead, MiniRing, ProgressRing, useSheetHistory } from './board';
+import { buildPersonalRecords, heatmapWeeks, quickSetValues, workingSets } from './insights';
+import { DEFAULT_LAYOUT, loadLayout, saveLayout, type BlockId, type BoardLayout } from './layout';
 import { useSortable } from './useSortable';
 import type {
   DayStatus,
@@ -150,7 +144,6 @@ import type {
   SessionId,
   TabId,
   ThemeMode,
-  WeightMode,
   WorkoutLog,
 } from './types';
 import { Diary, DiaryProgress } from './diary/Diary';
@@ -196,7 +189,7 @@ const TABS: Array<{ id: TabId; label: string; icon: IconType }> = [
   { id: 'logbook', label: 'Logbook', icon: BookOpen },
   { id: 'calendar', label: 'Calendar', icon: CalendarDays },
   { id: 'milestones', label: 'Progress', icon: Trophy },
-  { id: 'search', label: 'Search', icon: Search },
+  { id: 'search', label: 'Exercises', icon: Search },
 ];
 const ROUTES: TabId[] = [...TABS.map((tab) => tab.id), 'settings'];
 // Old links keep working: the Week tab folded into Calendar.
@@ -700,16 +693,16 @@ function getExerciseTargetSummary(exercise: Exercise): string {
   const sets = exercise.target.sets ?? 1;
   const rest = exercise.target.restSeconds ?? 0;
   if (getExerciseKind(exercise) === 'stretch') {
-    return `${sets} ${sets === 1 ? 'round' : 'rounds'}${rest ? ` · ${rest}s reset` : ''}`;
+    return `${sets} ${sets === 1 ? 'round' : 'rounds'}${rest ? `, ${rest}s reset` : ''}`;
   }
 
   const repMin = exercise.target.repMin;
   const repMax = exercise.target.repMax;
-  const reps = repMin && repMax ? (repMin === repMax ? `${repMin} reps` : `${repMin}–${repMax} reps`) : 'quality reps';
+  const reps = repMin && repMax ? (repMin === repMax ? `${repMin} reps` : `${repMin}–${repMax} reps`) : 'as many good reps as you can';
   const structure = exercise.target.setStructure;
-  const note = structure === 'upper-drop' ? '1 warmup · 1 main · 1 heavy + drop set'
-    : structure === 'legs' ? 'stop 1-2 reps shy of failure' : '';
-  return `${sets} sets · ${reps}${rest ? ` · ${rest}s rest` : ''}${note ? ` · ${note}` : ''}`;
+  const note = structure === 'upper-drop' ? 'warm-up, main, heavy, drop'
+    : structure === 'legs' ? 'stop 1–2 reps before failure' : '';
+  return `${sets} sets of ${reps}${rest ? `, ${rest}s rest` : ''}${note ? ` (${note})` : ''}`;
 }
 
 function plannedExerciseDetail(log: WorkoutLog, exercise: Exercise): ExerciseDetail {
@@ -1255,7 +1248,7 @@ function AppHeader({
       </nav>
 
       <div className="header-tools">
-        <SyncStatusIndicator sync={sync} compact />
+        {sync.user && <SyncStatusIndicator sync={sync} compact />}
         <button
           className={`settings-shortcut ${activeTab === 'settings' ? 'active' : ''}`}
           type="button"
@@ -1289,7 +1282,7 @@ function WorkoutBlockHeading({
   const order = getWorkoutSectionOrder(exercise);
   return (
     <div className={`${className}${stretch ? ' morning-block' : ''}`}>
-      <span>{stretch ? 'Start here' : order === 1 ? 'Start here' : `Then · Block ${order}`}</span>
+      <span>{stretch || order === 1 ? 'First' : 'Then'}</span>
       <strong>{stretch && <Sun aria-hidden="true" />}{sessionDisplayLabel(exercise.workoutLabel ?? '')}</strong>
       {stretch && <small>One round, then the lifts top to bottom.</small>}
     </div>
@@ -2063,7 +2056,7 @@ export function WorkoutPanel({
             className={`cycle-day ${day.status} ${day.dateKey === dateKey ? 'selected' : ''} ${day.dateKey === todayKey ? 'today' : ''}`}
             aria-pressed={day.dateKey === dateKey}
             aria-label={`${formatDateLabel(day.dateKey)}, ${day.session}, ${STATUS_LABELS[day.status]}`}
-            data-tip={`${formatShortDate(day.dateKey)} · ${day.progress.completed}/${day.progress.total} done${day.volume ? ` · ${day.volume.toLocaleString()} lb` : ''}`}
+            data-tip={`${formatShortDate(day.dateKey)}, ${day.progress.completed}/${day.progress.total} done${day.volume ? `, ${day.volume.toLocaleString()} lb` : ''}`}
             onClick={() => onSelectDate?.(day.dateKey)}
           >
             <span className="cycle-weekday">{day.weekday}</span>
@@ -2366,7 +2359,7 @@ export function WorkoutPanel({
                                 <button
                                   type="button"
                                   className="last-chip"
-                                  data-tip={`Last time · ${previous ? formatShortDate(previous.dateKey) : ''}`}
+                                  data-tip={`Last time${previous ? `, ${formatShortDate(previous.dateKey)}` : ''}`}
                                   onClick={() => openSheet(exercise.id)}
                                 >
                                   <History aria-hidden="true" />
@@ -2541,7 +2534,7 @@ export function WorkoutPanel({
                 type="button"
                 className={`recent-entry ${entry.date === dateKey ? 'selected' : ''}`}
                 onClick={() => onSelectDate?.(entry.date)}
-                data-tip={entry.daySkipped ? 'Skipped' : `${getLogSetCount(entry)} sets · ${credit.volume.toLocaleString()} lb`}
+                data-tip={entry.daySkipped ? 'Skipped' : `${getLogSetCount(entry)} sets, ${credit.volume.toLocaleString()} lb`}
               >
                 <MiniRing percent={entry.daySkipped ? 0 : entryProgress.percent} />
                 <span>
@@ -2596,7 +2589,7 @@ export function WorkoutPanel({
             <strong>{progress.completed}/{progress.total}</strong>
             <span>
               {formatDuration(sessionDurationSeconds)}
-              {restSeconds > 0 ? ` · rest ${formatDuration(restSeconds)}` : ''}
+              {restSeconds > 0 ? `, rest ${formatDuration(restSeconds)}` : ''}
             </span>
           </div>
           <button
@@ -2612,7 +2605,7 @@ export function WorkoutPanel({
       )}
 
       {menuOpen && (
-        <ActionSheet title={`${getSessionForDate(dateKey)} · ${formatShortDate(dateKey)}`} onClose={() => setMenuOpen(false)}>
+        <ActionSheet title={`${formatShortDate(dateKey)}, ${sessionDisplayLabel(getSessionForDate(dateKey))}`} onClose={() => setMenuOpen(false)}>
           {menuItems.filter((item) => !item.hidden).map((item) => (
             <button
               key={item.label}
@@ -2712,8 +2705,14 @@ function CalendarView({
           >
             <ChevronLeft aria-hidden="true" />
           </button>
-          <button className="icon-text-button" type="button" onClick={() => setSelectedDate(todayKey)}>
-            <Target aria-hidden="true" />
+          <button
+            className="icon-text-button"
+            type="button"
+            onClick={() => {
+              setSelectedDate(todayKey);
+              setMonthKey(toDateKey(startOfMonth(parseDateKey(todayKey))));
+            }}
+          >
             <span>Today</span>
           </button>
           <button
@@ -2738,21 +2737,19 @@ function CalendarView({
             key={dateKey}
             type="button"
             className={`calendar-cell ${status} ${inMonth ? '' : 'muted'} ${dateKey === todayKey ? 'today' : ''} ${dateKey === selectedDate ? 'selected' : ''}`}
-            aria-label={`${formatDateLabel(dateKey)}, ${getSessionForDate(dateKey)}, ${STATUS_LABELS[status]}, ${progress.completed} of ${progress.total} complete`}
-            data-tip={`${getSessionForDate(dateKey)} · ${progress.completed}/${progress.total}`}
+            aria-label={`${formatDateLabel(dateKey)}, ${sessionDisplayLabel(getSessionForDate(dateKey))}, ${STATUS_LABELS[status]}, ${progress.completed} of ${progress.total} complete`}
+            data-tip={sessionDisplayLabel(getSessionForDate(dateKey))}
             onClick={() => openLogbook(dateKey)}
           >
             <span>{date.getDate()}</span>
-            <i />
-            <small>
-              {progress.completed}/{progress.total}
-            </small>
+            {(status === 'completed' || status === 'partial' || status === 'skipped') && <i />}
+            <small>{progress.completed > 0 ? `${progress.completed}/${progress.total}` : sessionShortLabel(getSessionForDate(dateKey))}</small>
           </button>
         ))}
       </div>
 
       <div className="legend-row">
-        {(Object.keys(STATUS_LABELS) as DayStatus[]).map((status) => (
+        {(['completed', 'partial', 'skipped'] as DayStatus[]).map((status) => (
           <span key={status} className={`legend-item ${status}`}>
             <i />
             {STATUS_LABELS[status]}
@@ -2802,6 +2799,18 @@ function MilestonesView({
   const records = buildPersonalRecords(logs, getExercises, makeSetScorer(logs, preferences)).slice(0, 8);
   const weekPercent = Math.round((stats.weekSessions / Math.max(1, preferences.weeklySessionGoal)) * 100);
 
+  if (stats.completedSessions === 0 && dayDone.size === 0) {
+    return (
+      <div className="view-stack progress-view">
+        <section className="progress-empty">
+          <h2>Nothing logged yet</h2>
+          <p>Log a set and your streak, best lifts, and weekly totals show up here.</p>
+          <button className="icon-text-button primary" type="button" onClick={() => openLogbook(todayKey)}>Open today’s workout</button>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="view-stack progress-view">
       <section className="progress-hero">
@@ -2843,7 +2852,7 @@ function MilestonesView({
                     className={`heat-cell level-${level} ${future ? 'future' : ''} ${dateKey === todayKey ? 'today' : ''}`}
                     disabled={future}
                     aria-label={`${formatDateLabel(dateKey)}${dayVolume.get(dateKey) ? `, ${dayVolume.get(dateKey)?.toLocaleString()} lb` : level ? ', trained' : ''}`}
-                    data-tip={`${formatShortDate(dateKey)}${dayVolume.get(dateKey) ? ` · ${dayVolume.get(dateKey)?.toLocaleString()} lb` : level ? ' · trained' : ''}`}
+                    data-tip={`${formatShortDate(dateKey)}${dayVolume.get(dateKey) ? `, ${dayVolume.get(dateKey)?.toLocaleString()} lb` : level ? ', trained' : ''}`}
                     onClick={() => openLogbook(dateKey)}
                   />
                 );
@@ -2869,7 +2878,7 @@ function MilestonesView({
               key={entry.dateKey}
               role="listitem"
               className="load-bar"
-              data-tip={`${formatShortDate(entry.dateKey)} · ${entry.volume.toLocaleString()} lb`}
+              data-tip={`${formatShortDate(entry.dateKey)}, ${entry.volume.toLocaleString()} lb`}
               aria-label={`${formatShortDate(entry.dateKey)}, ${entry.volume.toLocaleString()} pounds lifted`}
             >
               <span style={{ height: `${Math.max(3, Math.round((entry.volume / maxVolume) * 100))}%` }} />
@@ -2891,7 +2900,7 @@ function MilestonesView({
                 <Trophy aria-hidden="true" />
                 <span>
                   <strong>{record.name}</strong>
-                  <small>{formatShortDate(record.dateKey)} · {record.sessions} {record.sessions === 1 ? 'day' : 'days'} logged</small>
+                  <small>{formatShortDate(record.dateKey)}, {record.sessions} {record.sessions === 1 ? 'day' : 'days'} logged</small>
                 </span>
                 <b>{record.label ?? `${record.topSet.pounds}×${record.topSet.reps}`}</b>
               </button>
@@ -3198,7 +3207,7 @@ function ExerciseGuideArtwork({
     return (
       <img
         src={source}
-        alt={`${guide.name}${guide.images.length > 1 ? `, ${imageIndex === 0 ? 'start' : 'finish'} position` : ' movement sequence'}`}
+        alt={`${guide.name}${guide.images.length > 1 ? `, ${imageIndex === 0 ? 'start' : 'finish'} position` : ''}`}
         loading="lazy"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
@@ -3211,10 +3220,10 @@ function ExerciseGuideArtwork({
   return (
     <div
       className={`exercise-art-fallback ${detail ? 'detail' : ''}`}
-      aria-label="Dedicated visual guide coming soon"
+      aria-label="No picture"
     >
       <FallbackIcon aria-hidden="true" />
-      <span>Visual guide coming soon</span>
+      <span>No picture</span>
     </div>
   );
 }
@@ -3245,7 +3254,7 @@ function ExerciseGuideCard({
       <span className="exercise-card-copy">
         <span className="exercise-card-kicker">
           {getGuideFamilyLabel(guide)}
-          {guide.equipment ? ` · ${guide.equipment}` : ''}
+          {guide.equipment ? `, ${guide.equipment}` : ''}
         </span>
         <span className="exercise-card-name">
           <strong>{guide.name}</strong>
@@ -3282,9 +3291,9 @@ function GuidePhotoFrames({
       {(images.length > 0 ? images.slice(0, 2) : ['']).map((_, index) => (
         <figure key={`${guide.id}-${label}-image-${index}`}>
           <ExerciseGuideArtwork guide={artwork} detail imageIndex={index} />
-          {images.length > 0 && (
+          {images.length > 1 && (
             <figcaption>
-              {images.length === 1 ? 'Movement reference' : index === 0 ? 'Start' : 'Finish'}
+              {index === 0 ? 'Start' : 'Finish'}
             </figcaption>
           )}
         </figure>
@@ -3487,7 +3496,7 @@ export function ExerciseGuideDialog({
             </p>
           )}
 
-          {(guide.source === 'library' || (guide.photoRecordId && !guide.customImages?.length)) && (
+          {(guide.source === 'library' || (guide.photoRecordId && !guide.drawing)) && (
             <a
               className="exercise-library-credit"
               href={
@@ -3499,8 +3508,8 @@ export function ExerciseGuideDialog({
               rel="noreferrer"
             >
               {guide.photoRecordId || guide.coaching
-                ? 'Photo reference: Free Exercise DB · coaching by Gym'
-                : 'Public-domain instructions and imagery from Free Exercise DB'}
+                ? 'Photos from Free Exercise DB'
+                : 'Instructions and photos from Free Exercise DB'}
               <ExternalLink aria-hidden="true" />
             </a>
           )}
@@ -3523,7 +3532,7 @@ export function SearchView({
 }) {
   const prefillQuery = initialQuery.trim();
   const [query, setQuery] = useState(prefillQuery);
-  const [discipline, setDiscipline] = useState<'all' | ExerciseDiscipline>(prefillQuery ? 'all' : 'stretch');
+  const [discipline, setDiscipline] = useState<'all' | ExerciseDiscipline>('all');
   const [region, setRegion] = useState<'all' | BodyRegion>('all');
   const [equipment, setEquipment] = useState<GuideFilters['equipment']>('all');
   const [beginner, setBeginner] = useState(false);
@@ -3671,7 +3680,7 @@ export function SearchView({
   return (
     <div className="view-stack exercise-search-view">
       <header className="exercise-search-title">
-        <h1>Exercise library</h1>
+        <h1>Exercises</h1>
       </header>
 
       <section className="exercise-search-controls" aria-label="Exercise search controls">
@@ -3681,7 +3690,7 @@ export function SearchView({
             aria-pressed={scope === 'library'}
             onClick={() => {
               setScope('library');
-              setDiscipline('stretch');
+              setDiscipline('all');
             }}
           >
             <BookOpen aria-hidden="true" /> All exercises
@@ -3703,7 +3712,7 @@ export function SearchView({
           <input
             type="search"
             value={query}
-            placeholder="Try hip flexors, calves, shoulders…"
+            placeholder="Bench press, calves, dumbbell…"
             onChange={(event) => setQuery(event.target.value)}
           />
           {query && (
@@ -3713,7 +3722,7 @@ export function SearchView({
           )}
         </label>
         <div className="exercise-discipline-tabs" role="group" aria-label="Movement type">
-          {DISCIPLINES.map(
+          {[{ id: 'all' as const, label: 'All' }, ...DISCIPLINES].map(
             (option) => (
               <button
                 key={option.id}
@@ -3726,72 +3735,35 @@ export function SearchView({
             ),
           )}
         </div>
-        <fieldset className="exercise-muscle-fieldset">
-          <legend>Choose a muscle</legend>
-          <div className="exercise-muscle-picker">
-            {BODY_REGIONS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={region === option.id}
-                onClick={() => setRegion(option.id)}
-              >
-                <span>{option.label}</span>
-                <small>{option.hint}</small>
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <details className="exercise-extra-filters">
-          <summary>More filters{equipment !== 'all' || beginner ? ' · active' : ''}</summary>
-          <div className="exercise-refinements">
-            <label>
-              Movement type
-              <select
-                value={discipline}
-                onChange={(event) => setDiscipline(event.target.value as ExerciseDiscipline | 'all')}
-              >
-                <option value="all">All types</option>
-                {DISCIPLINES.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Equipment
-              <select
-                value={equipment}
-                onChange={(event) => setEquipment(event.target.value as GuideFilters['equipment'])}
-              >
-                <option value="all">Any equipment</option>
-                <option value="body only">No equipment / mat</option>
-                <option value="support">Wall, chair, or towel</option>
-                <option value="equipment">Equipment / assisted</option>
-              </select>
-            </label>
-            <label className="exercise-beginner-toggle">
-              <input
-                type="checkbox"
-                checked={beginner}
-                onChange={(event) => setBeginner(event.target.checked)}
-              />{' '}
-              Beginner & solo
-            </label>
-          </div>
-        </details>
-        {hasRefinements && (
-          <div className="exercise-active-filters">
-            <span>
-              {BODY_REGIONS.find((option) => option.id === region)?.label}
-              {currentDiscipline ? ` · ${currentDiscipline.label}` : ''}
-            </span>
-            <button type="button" onClick={resetFilters}>
-              Clear filters
-            </button>
-          </div>
-        )}
+        <div className="exercise-refinements">
+          <label>
+            Muscle
+            <select value={region} onChange={(event) => setRegion(event.target.value as 'all' | BodyRegion)}>
+              {BODY_REGIONS.map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Equipment
+            <select
+              value={equipment}
+              onChange={(event) => setEquipment(event.target.value as GuideFilters['equipment'])}
+            >
+              <option value="all">Any</option>
+              <option value="body only">None or a mat</option>
+              <option value="support">Wall, chair, or towel</option>
+              <option value="equipment">Weights or machines</option>
+            </select>
+          </label>
+          <label className="exercise-beginner-toggle">
+            <input type="checkbox" checked={beginner} onChange={(event) => setBeginner(event.target.checked)} />{' '}
+            Beginner, no partner needed
+          </label>
+          {hasRefinements && (
+            <button type="button" className="exercise-clear" onClick={resetFilters}>Clear</button>
+          )}
+        </div>
         {scope === 'saved' && (
           <div className="exercise-day-filter">
             <div className="exercise-filter-label">
@@ -3865,15 +3837,12 @@ export function SearchView({
       <section className="exercise-result-section" aria-label="Exercise results">
         <div className="exercise-result-heading">
           <div>
-            <p className="eyebrow">
-              {scope === 'library' ? 'Explore & learn' : selectedDay === 'all' ? 'Your Gym' : selectedDay}
-            </p>
             <h2>
               {region !== 'all'
                 ? BODY_REGIONS.find((option) => option.id === region)?.label
                 : scope === 'saved'
                   ? 'Your exercises'
-                  : (currentDiscipline?.label ?? 'All movements')}
+                  : (currentDiscipline?.label ?? 'All exercises')}
             </h2>
           </div>
           <span role="status" aria-live="polite">
@@ -3907,7 +3876,7 @@ export function SearchView({
                       extra={entry?.extra}
                       sourceLabel={
                         scope === 'saved' && selectedDay !== 'all'
-                          ? `${selectedDay} · ${entry?.order}`
+                          ? `Number ${entry?.order}`
                           : undefined
                       }
                       onOpen={() => setSelectedGuide({ guide, saved })}
@@ -3930,8 +3899,8 @@ export function SearchView({
           libraryStatus !== 'loading' && (
             <div className="exercise-search-empty">
               <Search aria-hidden="true" />
-              <h2>No matches with these filters</h2>
-              <p>Try another body area, a shorter search, or all movement types.</p>
+              <h2>No exercises match</h2>
+              <p>Try a shorter search or another muscle.</p>
               <button className="icon-text-button" type="button" onClick={resetFilters}>
                 Clear filters
               </button>
@@ -3944,7 +3913,7 @@ export function SearchView({
                     resetFilters();
                   }}
                 >
-                  Explore the full library
+                  Search all exercises
                 </button>
               )}
             </div>
@@ -3953,30 +3922,25 @@ export function SearchView({
       </section>
 
       <aside className="exercise-learning-note">
-        <div>
-          <BookOpen aria-hidden="true" />
-          <h2>A good stretch is gentle.</h2>
-        </div>
-        <p>
-          Warm up first, ease into holds, breathe, and stop if it hurts.
-        </p>
+        <h2>Stretching</h2>
+        <p>Warm up first, ease into each hold, and stop if it hurts.</p>
         <div className="exercise-source-links">
           <a
             href="https://www.orthoinfo.org/staying-healthy/warm-up-cool-down-and-be-flexible"
             target="_blank"
             rel="noreferrer"
           >
-            AAOS stretching basics <ExternalLink aria-hidden="true" />
+            Stretching basics (AAOS) <ExternalLink aria-hidden="true" />
           </a>
           <a
             href="https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/"
             target="_blank"
             rel="noreferrer"
           >
-            NHS cooldown guide <ExternalLink aria-hidden="true" />
+            Cooling down (NHS) <ExternalLink aria-hidden="true" />
           </a>
           <a href={FREE_EXERCISE_DB_PROJECT_URL} target="_blank" rel="noreferrer">
-            Exercise & photo source <ExternalLink aria-hidden="true" />
+            Exercise photos <ExternalLink aria-hidden="true" />
           </a>
         </div>
       </aside>
@@ -4177,7 +4141,7 @@ function SettingsView({
 
   const removeWorkout = (exerciseId: string) => {
     const workout = program[selectedProgramDay].find((exercise) => exercise.id === exerciseId);
-    if (workout && !window.confirm(`Remove ${workout.name} from ${selectedProgramDay}? Historical snapshots will be kept.`)) {
+    if (workout && !window.confirm(`Remove ${workout.name} from ${selectedProgramDay}? Days you already logged keep it.`)) {
       return;
     }
 
@@ -4209,12 +4173,11 @@ function SettingsView({
     <div className="view-stack">
       <section className="topline">
         <div>
-          <p className="eyebrow">Settings</p>
-          <h1>Training system</h1>
+          <h1>Settings</h1>
         </div>
         <a className="icon-text-button compact docs-link" href={`${import.meta.env.BASE_URL}documentation/`}>
           <BookOpen aria-hidden="true" />
-          <span>Docs</span>
+          <span>Help</span>
         </a>
       </section>
 
@@ -4222,21 +4185,20 @@ function SettingsView({
         <section className="settings-panel">
           <div className="section-title">
             <Target aria-hidden="true" />
-            <h3>Weekly rhythm</h3>
+            <h3>Your week</h3>
           </div>
-          <p>Set a realistic number of finished sessions for each Monday-Sunday calendar week. The CBAT/LBSA plan runs Monday to Friday. Saturday and Sunday are rest, walk, or badminton days.</p>
           <label className="settings-field">
-            <span>Logbook style</span>
+            <span>Logbook layout</span>
             <select
               value={logbookStyle}
               onChange={(event) => setLogbookStyle(event.target.value === 'classic' ? 'classic' : 'diary')}
             >
               <option value="diary">Diary</option>
-              <option value="classic">Classic logbook</option>
+              <option value="classic">Table</option>
             </select>
           </label>
           <label className="settings-field">
-            <span>Weekly session goal</span>
+            <span>Workouts per week</span>
             <select
               value={preferences.weeklySessionGoal}
               onChange={(event) =>
@@ -4244,12 +4206,12 @@ function SettingsView({
               }
             >
               {[1, 2, 3, 4, 5, 6, 7].map((goal) => (
-                <option key={goal} value={goal}>{goal} sessions</option>
+                <option key={goal} value={goal}>{goal}</option>
               ))}
             </select>
           </label>
           <label className="settings-field">
-            <span>Quick-start rest timer</span>
+            <span>Rest between sets</span>
             <select
               value={preferences.defaultRestSeconds}
               onChange={(event) =>
@@ -4263,76 +4225,24 @@ function SettingsView({
           </label>
         </section>
 
-        <section className="settings-panel sync-panel">
-          <div className="section-title">
-            <Cloud aria-hidden="true" />
-            <h3>Firebase sync</h3>
-          </div>
-          {!sync.configured ? (
-            // A misconfigured build already reports itself through sync.error
-            // below, so it must not also claim local storage was the intent.
-            sync.misconfigured ? null : (
-              <p>
-                This build is safely using local storage. Add the Firebase repository variables to turn on private cross-device sync.
-              </p>
-            )
-          ) : sync.user ? (
-            <>
-              <div className="sync-account">
-                <div>
-                  <strong>{sync.user.displayName}</strong>
-                  <span>{sync.user.email}</span>
-                </div>
-                <SyncStatusIndicator sync={sync} />
-              </div>
-              {sync.lastSyncedAt && (
-                <small className="last-sync">Last synced {new Date(sync.lastSyncedAt).toLocaleString()}</small>
-              )}
-            </>
-          ) : (
-            <p>Sign in with Google to keep workouts, session templates, supersets, and settings in sync across devices.</p>
-          )}
-          {sync.error && <p className="sync-error" role="alert">{sync.error}</p>}
-          <div className="data-actions">
-            {sync.configured && !sync.user && (
-              <button className="icon-text-button primary" type="button" onClick={() => void sync.signIn()}>
-                <LogIn aria-hidden="true" />
-                <span>Sign in to sync</span>
-              </button>
-            )}
-            {sync.user && (sync.status === 'error' || sync.status === 'offline') && (
-              <button className="icon-text-button" type="button" onClick={sync.retry}>
-                <RefreshCw aria-hidden="true" />
-                <span>Retry</span>
-              </button>
-            )}
-            {sync.user && (
-              <button className="icon-text-button" type="button" onClick={() => void sync.signOut()}>
-                <LogOut aria-hidden="true" />
-                <span>Sign out</span>
-              </button>
-            )}
-          </div>
-        </section>
-
         <section className="settings-panel data-panel">
           <div className="section-title">
             <Database aria-hidden="true" />
-            <h3>Backups</h3>
+            <h3>Your data</h3>
           </div>
-          <p>Local storage remains the instant offline copy. Export a complete backup any time for an extra portable safety net.</p>
+<p>{sync.user ? 'Your workouts and plan sync to your account.' : 'Your workouts and plan are saved in this browser. To use them on another device, download a backup here and restore it there.'}</p>
           <div className="data-actions">
             <button className="icon-text-button primary" type="button" onClick={onExport}>
               <Download aria-hidden="true" />
-              <span>Export backup</span>
+              <span>Download backup</span>
             </button>
             <label
               className={`icon-text-button data-import ${cloudImportBlocked ? 'disabled' : ''}`}
               aria-disabled={cloudImportBlocked}
-              title={cloudImportBlocked ? 'Wait until Firebase has finished syncing before importing.' : undefined}
+              title={cloudImportBlocked ? 'Wait for sync to finish first.' : undefined}
             >
               <Upload aria-hidden="true" />
-              <span>Import backup</span>
+              <span>Restore backup</span>
               <input
                 type="file"
                 accept="application/json,.json"
@@ -4354,10 +4264,10 @@ function SettingsView({
         <aside className="program-side-panel">
           <div className="section-title">
             <CalendarDays aria-hidden="true" />
-            <h3>Sessions</h3>
+            <h3>Your plan</h3>
           </div>
           <div className="program-day-tabs">
-            {PROGRAM_SESSION_IDS.map((day) => (
+            {PROGRAM_SESSION_IDS.filter((day) => day !== BRIDGE_SESSION).map((day) => (
               <button
                 key={day}
                 ref={day === selectedProgramDay ? selectedProgramDayRef : undefined}
@@ -4366,28 +4276,23 @@ function SettingsView({
                 aria-pressed={day === selectedProgramDay}
                 onClick={() => setSelectedProgramDay(day)}
               >
-                <span>{day}</span>
-                <strong>{program[day].length}</strong>
+                <span>{day === REST_DAY_SESSION ? 'Sat, Sun' : day.split(' ')[0]}</span>
+                <strong>{day === REST_DAY_SESSION ? 'Rest' : sessionDisplayLabel(day).split(',')[0]}</strong>
               </button>
             ))}
           </div>
-          <a className="settings-action spotify-action program-spotify" href="https://open.spotify.com/" target="_blank" rel="noreferrer">
-            <Headphones aria-hidden="true" />
-            <span>Spotify</span>
-            <ExternalLink aria-hidden="true" />
-          </a>
         </aside>
 
         <section className="program-editor-panel">
           <div className="program-editor-head">
             <div className="section-title">
               <ListChecks aria-hidden="true" />
-              <h3>{sessionDisplayLabel(selectedProgramDay)} template</h3>
+              <h3>{sessionDisplayLabel(selectedProgramDay)}</h3>
             </div>
-            <span>{dayWorkouts.length} saved</span>
+            <span>{dayWorkouts.length} exercises</span>
           </div>
           <p className="program-editor-help">
-            {PROGRAM_NOTES} Template changes apply to upcoming {selectedProgramDay} sessions. Use the pencil beside an exercise in Today or Logbook for a one-day rename.
+            {PROGRAM_NOTES} Changes apply from the next time this day comes up.
           </p>
 
           <form
@@ -4925,7 +4830,7 @@ export default function App() {
             openLogbook={openLogbook}
           />
         )}
-        {activeTab === 'milestones' && logbookStyle === 'diary' && (
+        {activeTab === 'milestones' && logbookStyle === 'diary' && Object.values(logs).some((entry) => !entry.daySkipped && hasTrainingActivity(entry)) && (
           <DiaryProgress logs={logs} todayKey={todayKey} getExercises={getExercises} preferences={preferences} />
         )}
         {activeTab === 'milestones' && (
@@ -5020,6 +4925,30 @@ export default function App() {
           />
         ))}
       </nav>
+      {(sync.configured || sync.misconfigured) && (
+        <section className="settings-owner">
+          {sync.user ? (
+            <>
+              <p>
+                Signed in as {sync.user.displayName ?? sync.user.email}.
+                {sync.lastSyncedAt ? ` Last synced ${new Date(sync.lastSyncedAt).toLocaleString()}.` : ''}
+              </p>
+              {(sync.status === 'error' || sync.status === 'offline') && (
+                <button className="icon-text-button compact" type="button" onClick={sync.retry}>Retry sync</button>
+              )}
+              <button className="icon-text-button compact" type="button" onClick={() => void sync.signOut()}>Sign out</button>
+            </>
+          ) : (
+            <>
+              <p>Sync between devices is only set up for the site owner.</p>
+              {sync.configured && (
+                <button className="icon-text-button compact" type="button" onClick={() => void sync.signIn()}>Owner sign-in</button>
+              )}
+            </>
+          )}
+          {sync.error && <p className="sync-error" role="alert">{sync.error}</p>}
+        </section>
+      )}
     </div>
   );
 }

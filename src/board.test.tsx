@@ -75,7 +75,7 @@ describe('logbook board', () => {
     expect(html).toContain('Main');
     expect(html).toContain('Heavy');
     expect(html).toContain('Drop');
-    expect(html).toContain('1 warmup · 1 main · 1 heavy + drop set');
+    expect(html).toContain('warm-up, main, heavy, drop');
   });
 
   it('logs pounds with one field: blank means body weight', () => {

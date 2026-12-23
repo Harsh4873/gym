@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LEGACY_PROGRAM, LEGACY_SESSION_IDS, moveStretchToMorning, PROGRAM, PROGRAM_SESSION_IDS, SESSION_IDS, WEEK_DAYS, listWorkoutSectionLabels } from './program';
-import { createGymBackup, DEFAULT_PREFERENCES, normalizeLog, normalizePreferences, normalizeProgram, loadProgram, parseGymBackup, PROGRAM_SCHEMA_VERSION, PROGRAM_STORAGE_KEY, STORAGE_KEY, upgradeProgram } from './storage';
+import { LEGACY_PROGRAM, LEGACY_SESSION_IDS, PROGRAM, PROGRAM_SESSION_IDS, WEEK_DAYS } from './program';
+import { createGymBackup, DEFAULT_PREFERENCES, normalizeLog, normalizePreferences, normalizeProgram, loadProgram, parseGymBackup, PROGRAM_STORAGE_KEY, STORAGE_KEY, upgradeProgram } from './storage';
 import type { Exercise, Weekday } from './types';
 
 afterEach(() => vi.unstubAllGlobals());

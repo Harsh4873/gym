@@ -1,6 +1,6 @@
 # Gym
 
-Gym is a private, local-first strength-training log published at `harsh.bet/gym/`. This repository is the standalone source for the app and its GitHub Pages deployment. The shipped program is a five-day CBAT/LBSA schedule.
+Gym is a workout log at `harsh.bet/gym/`. It opens on the day's session, keeps everything in the browser, and ships with a five-day plan you can edit.
 
 ## Product model
 

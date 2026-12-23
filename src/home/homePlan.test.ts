@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BODY, FIGURES, buildSkeleton, figureShapes, poseAt } from './figures';
+import { BODY, FIGURES, buildSkeleton, figureImage, figureShapes, poseAt } from './figures';
 import {
   HOME_LOG_STORAGE_KEY,
   HOME_PLAN,
@@ -90,7 +90,7 @@ describe('circuit timeline', () => {
 
 describe('figures', () => {
   it('keeps bone lengths fixed through the whole motion', () => {
-    Object.entries(FIGURES).forEach(([id, spec]) => {
+    Object.entries(FIGURES).filter(([, spec]) => !spec.frames).forEach(([id, spec]) => {
       for (let cycle = 0; cycle < 1; cycle += 0.1) {
         const skeleton = buildSkeleton(poseAt(spec, cycle));
         const [hip, knee, ankle] = skeleton.legs[1];
@@ -99,6 +99,12 @@ describe('figures', () => {
         expect(distance(skeleton.hip, skeleton.shoulder), id).toBeCloseTo(BODY.torso, 3);
       }
     });
+  });
+
+  it('draws two different pictures for each fixed drawing', () => {
+    const drawn = Object.keys(FIGURES).filter((id) => FIGURES[id].frames);
+    expect(drawn.sort()).toEqual(['ninety-ninety', 'open-book']);
+    drawn.forEach((id) => expect(figureImage(id, 0)).not.toBe(figureImage(id, 0.5)));
   });
 
   it('draws finite shapes for every frame', () => {

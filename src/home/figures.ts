@@ -44,6 +44,8 @@ export type Prop =
 
 export interface FigureSpec {
   poses: Pose[];
+  /** Fixed drawings for positions a side view can't show, such as lying on your side. Used instead of poses. */
+  frames?: Shape[][];
   props?: Prop[];
   /** Draw a towel from the near hand to the near foot. */
   towel?: boolean;
@@ -180,6 +182,10 @@ function propShapes(prop: Prop): Shape[] {
 }
 
 export function figureShapes(spec: FigureSpec, cycle: number): Shape[] {
+  if (spec.frames) {
+    const phase = ((cycle % 1) + 1) % 1;
+    return spec.frames[Math.min(spec.frames.length - 1, Math.floor(phase * spec.frames.length))];
+  }
   const skeleton = buildSkeleton(poseAt(spec, cycle));
   const limb = 7;
   const shapes: Shape[] = [
@@ -203,6 +209,7 @@ export function figureShapes(spec: FigureSpec, cycle: number): Shape[] {
  * the frame instead of sitting small in a wide scene. The floor stays in view.
  */
 export function figureViewBox(spec: FigureSpec): [number, number, number, number] {
+  if (spec.frames) return [16, 22, 208, 156];
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -240,7 +247,93 @@ const STAND_HIP: Vec = [120, 94];
 const STAND_FOOT_Y = FLOOR_Y - 2;
 const plant = (x: number, bend: 1 | -1 = -1, flex = 0): TargetLimb => ({ t: [x, STAND_FOOT_Y], bend, flex });
 
+const line = (tone: Tone, width: number, ...points: Vec[]): Shape => ({ type: 'line', points, width, tone });
+const mat: Shape = { type: 'rect', x: 26, y: 58, w: 188, h: 88, tone: 'floor' };
+
+/** Lying on one side, seen from above: knees stay stacked while the top arm opens. */
+const openBook = (topArm: Vec[]): Shape[] => [
+  mat,
+  line('far', 6, [88, 84], [92, 106], [92, 128]),
+  line('near', 11, [84, 84], [128, 84]),
+  { type: 'circle', c: [66, 82], r: BODY.head, tone: 'near' },
+  line('far', 7, [128, 86], [134, 118], [166, 126]),
+  line('near', 7, [128, 84], [138, 114], [170, 120]),
+  line('near', 6, ...topArm),
+];
+
+/** Sitting between two bent legs, seen from the front. */
+const ninetyNinety = (lean: number): Shape[] => [
+  line('floor', 3, [-200, FLOOR_Y + 3], [VIEW_W + 200, FLOOR_Y + 3]),
+  line('far', 7, [112, 134], [70, 146], [46, 122]),
+  line('far', 6, [106 + lean, 84 + lean / 2], [92 + lean / 2, 116], [88 + lean / 2, 158]),
+  line('near', 11, [118, 134], [118 + lean, 80 + lean / 2]),
+  { type: 'circle', c: [118 + lean * 1.4, 64 + lean], r: BODY.head, tone: 'near' },
+  line('near', 8, [106 + lean, 84 + lean / 2], [130 + lean, 84 + lean / 2]),
+  line('near', 7, [122, 136], [172, 150], [118, 160]),
+  line('near', 6, [130 + lean, 84 + lean / 2], [150 + lean / 2, 114], [154 + lean / 2, 158]),
+];
+
 export const FIGURES: Record<string, FigureSpec> = {
+  'bird-dog': {
+    tempo: 4,
+    poses: [
+      {
+        hip: [112, 126], torso: -10, neck: -4,
+        arms: [{ a: [90, 90] }, { a: [90, 90] }],
+        legs: [{ a: [90, 178], flex: 90 }, { a: [90, 178], flex: 90 }],
+      },
+      {
+        hip: [112, 126], torso: -10, neck: -4,
+        arms: [{ a: [-8, -8] }, { a: [90, 90] }],
+        legs: [{ a: [90, 178], flex: 90 }, { a: [184, 184], flex: 0 }],
+      },
+    ],
+  },
+  'standing-quad': {
+    props: [{ kind: 'post', x: 166 }],
+    tempo: 4,
+    poses: [
+      {
+        hip: [120, 92.2], torso: -90, neck: 0,
+        arms: [{ a: [100, 92] }, { t: [162, 72], bend: 1 }],
+        legs: [{ a: [94, 150] }, plant(121)],
+      },
+      {
+        hip: [120, 92.2], torso: -90, neck: 0,
+        arms: [{ t: [110, 96], bend: 1 }, { t: [162, 72], bend: 1 }],
+        legs: [{ a: [92, 252], flex: 60 }, plant(121)],
+      },
+    ],
+  },
+  'seated-figure-four': {
+    props: [{ kind: 'chair', x: 82, w: 46, seat: 134 }],
+    tempo: 4,
+    poses: [
+      {
+        hip: [102, 127], torso: -90, neck: 0,
+        arms: [{ t: [126, 122], bend: 1 }, { t: [136, 124], bend: 1 }],
+        legs: [{ t: [138, 122], bend: 1, s: 0.62, flex: 60 }, { a: [2, 90] }],
+      },
+      {
+        hip: [102, 127], torso: -58, neck: 6,
+        arms: [{ t: [132, 121], bend: 1 }, { t: [140, 124], bend: 1 }],
+        legs: [{ t: [138, 122], bend: 1, s: 0.62, flex: 60 }, { a: [2, 90] }],
+      },
+    ],
+  },
+  'open-book': {
+    tempo: 4,
+    poses: [],
+    frames: [
+      openBook([[86, 84], [98, 104], [98, 126]]),
+      openBook([[86, 84], [80, 62], [74, 40]]),
+    ],
+  },
+  'ninety-ninety': {
+    tempo: 4,
+    poses: [],
+    frames: [ninetyNinety(0), ninetyNinety(16)],
+  },
   'towel-curl': {
     towel: true,
     tempo: 2.2,
@@ -449,3 +542,23 @@ export const FIGURES: Record<string, FigureSpec> = {
 };
 
 export type FigureId = keyof typeof FIGURES;
+
+const IMAGE_COLORS: Record<Tone, string> = {
+  near: '#2f6bd0', far: '#9dbbe8', prop: '#b4bdca', floor: '#cfd6e0', towel: '#e0a33a',
+};
+
+/** The same drawing as a picture, for the exercise library. */
+export function figureImage(id: string, cycle: number): string {
+  const spec = FIGURES[id];
+  const [x, y, width, height] = figureViewBox(spec);
+  const shapes = figureShapes(spec, cycle).map((shape) => {
+    const color = IMAGE_COLORS[shape.tone];
+    if (shape.type === 'line') {
+      return `<polyline points="${shape.points.map((point) => point.map((value) => value.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="${shape.width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    if (shape.type === 'circle') return `<circle cx="${shape.c[0].toFixed(1)}" cy="${shape.c[1].toFixed(1)}" r="${shape.r}" fill="${color}"/>`;
+    return `<rect x="${shape.x}" y="${shape.y}" width="${shape.w}" height="${shape.h}" rx="2" fill="${color}"/>`;
+  }).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${[x, y, width, height].map((value) => value.toFixed(1)).join(' ')}" width="800" height="600"><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#eef1f6"/>${shapes}</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
