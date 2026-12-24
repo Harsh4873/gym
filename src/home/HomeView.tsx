@@ -3,16 +3,21 @@ import { ChevronLeft, ChevronRight, Minus, Pause, Play, Plus, SkipForward, X } f
 import { MoveVisual } from './MoveVisual';
 import {
   HOME_PLAN,
+  HOME_ROUND_CHOICES,
   appendHomeLog,
   buildCircuit,
   circuitSeconds,
   formatMinutes,
   lastRepsFor,
   loadHomeLog,
+  loadHomeRounds,
+  saveHomeRounds,
   totalReps,
   weekdayIndex,
+  withHomeRounds,
   type HomeDay,
   type HomeLogEntry,
+  type HomeRoundCount,
 } from './homePlan';
 import './home.css';
 
@@ -407,10 +412,18 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
   const todayIndex = weekdayIndex(todayKey);
   const [dayIndex, setDayIndex] = useState(todayIndex);
   const [log, setLog] = useState<HomeLogEntry[]>(() => loadHomeLog());
+  const [rounds, setRounds] = useState<HomeRoundCount>(() => loadHomeRounds());
   const [playing, setPlaying] = useState(false);
   const audio = useRef<AudioContext | null>(null);
-  const day = HOME_PLAN[dayIndex];
+  const planDay = HOME_PLAN[dayIndex];
+  const day = useMemo(() => withHomeRounds(planDay, rounds), [planDay, rounds]);
   const seconds = circuitSeconds(day);
+  const showRoundPicker = planDay.rounds > 1;
+
+  const chooseRounds = (count: HomeRoundCount) => {
+    setRounds(count);
+    saveHomeRounds(count);
+  };
 
   useEffect(() => setDayIndex(todayIndex), [todayIndex]);
 
@@ -467,6 +480,24 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
         <p className="home-meta">
           {formatMinutes(seconds)}, {day.moves.length} moves{day.rounds > 1 ? `, ${day.rounds} rounds` : ''}, {day.workSec}s on and {day.restSec}s rest
         </p>
+        {showRoundPicker && (
+          <div className="home-rounds">
+            <span className="home-kicker" id="home-rounds-label">Rounds</span>
+            <div className="home-rounds-switch" role="group" aria-labelledby="home-rounds-label">
+              {HOME_ROUND_CHOICES.map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  aria-label={`${count} rounds`}
+                  aria-pressed={rounds === count}
+                  onClick={() => chooseRounds(count)}
+                >
+                  {count}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <button type="button" className="home-start" onClick={start}>
           <Play aria-hidden="true" /> Start
         </button>

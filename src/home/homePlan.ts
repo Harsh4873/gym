@@ -77,27 +77,27 @@ const M = HOME_MOVES;
 export const HOME_PLAN: HomeDay[] = [
   {
     weekday: 0, short: 'Mon', title: 'Chest, biceps, triceps, abs', standsInFor: 'Mon CBAT',
-    workSec: 30, restSec: 30, rounds: 2,
+    workSec: 30, restSec: 30, rounds: 3,
     moves: [M.pushUps, M.towelCurls, M.diamondPushUps, M.inAndOuts, M.legRaises],
   },
   {
     weekday: 1, short: 'Tue', title: 'Legs, back, shoulders, abs', standsInFor: 'Tue LBSA',
-    workSec: 30, restSec: 30, rounds: 2,
+    workSec: 30, restSec: 30, rounds: 3,
     moves: [M.sissySquats, M.doorFrameRows, M.splitSquats, M.pikePushUps, M.mountainClimbers],
   },
   {
     weekday: 2, short: 'Wed', title: 'Chest, biceps, triceps, shoulders', standsInFor: 'Wed CBTS',
-    workSec: 30, restSec: 30, rounds: 2,
+    workSec: 30, restSec: 30, rounds: 3,
     moves: [M.declinePushUps, M.towelHammerCurls, M.chairDips, M.proneYRaises, M.shoulderTaps],
   },
   {
     weekday: 3, short: 'Thu', title: 'Legs, back, shoulders, abs', standsInFor: 'Thu LBSA',
-    workSec: 30, restSec: 30, rounds: 2,
+    workSec: 30, restSec: 30, rounds: 3,
     moves: [M.singleLegRdl, M.singleLegBridge, M.snowAngels, M.supermans, M.flutterKicks],
   },
   {
     weekday: 4, short: 'Fri', title: 'Chest, biceps, triceps, abs', standsInFor: 'Fri CBAT',
-    workSec: 30, restSec: 30, rounds: 2,
+    workSec: 30, restSec: 30, rounds: 3,
     moves: [M.widePushUps, M.slowTowelCurls, M.counterTriceps, M.reverseCrunches, M.bicycleCrunches],
   },
   {
@@ -173,6 +173,10 @@ export function formatMinutes(seconds: number): string {
 
 export const HOME_MODE_STORAGE_KEY = 'harsh-gym-mode-v1';
 export const HOME_LOG_STORAGE_KEY = 'harsh-gym-home-log-v1';
+export const HOME_ROUNDS_STORAGE_KEY = 'harsh-gym-home-rounds-v1';
+export const HOME_ROUND_CHOICES = [2, 3, 4] as const;
+export const DEFAULT_HOME_ROUNDS = 3;
+export type HomeRoundCount = (typeof HOME_ROUND_CHOICES)[number];
 const MAX_LOG_ENTRIES = 300;
 
 export type TrainingMode = 'gym' | 'home';
@@ -198,6 +202,30 @@ export function saveTrainingMode(mode: TrainingMode, storage: Pick<Storage, 'set
   } catch {
     // Private mode or a full quota: the toggle still works for this visit.
   }
+}
+
+export function isHomeRoundCount(value: unknown): value is HomeRoundCount {
+  return typeof value === 'number' && (HOME_ROUND_CHOICES as readonly number[]).includes(value);
+}
+
+export function loadHomeRounds(storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): HomeRoundCount {
+  const parsed = Number(storage?.getItem(HOME_ROUNDS_STORAGE_KEY));
+  return isHomeRoundCount(parsed) ? parsed : DEFAULT_HOME_ROUNDS;
+}
+
+export function saveHomeRounds(
+  rounds: HomeRoundCount,
+  storage: Pick<Storage, 'setItem'> | undefined = safeStorage(),
+) {
+  try {
+    storage?.setItem(HOME_ROUNDS_STORAGE_KEY, String(rounds));
+  } catch {
+    // Private mode or a full quota: the choice still works for this visit.
+  }
+}
+
+export function withHomeRounds(day: HomeDay, rounds: HomeRoundCount): HomeDay {
+  return day.rounds <= 1 ? day : { ...day, rounds };
 }
 
 function isLogEntry(value: unknown): value is HomeLogEntry {
