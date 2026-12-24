@@ -98,6 +98,20 @@ describe('circuit timeline', () => {
       expect(steps.filter((step) => step.kind === 'work')).toHaveLength(day.moves.length * rounds);
     });
   });
+
+  it('keeps Saturday and Sunday at one round even when two, three, or four is stored', () => {
+    const weekend = [homeDayForDate('2026-12-19'), homeDayForDate('2026-12-20')];
+    expect(weekend.map((day) => day.short)).toEqual(['Sat', 'Sun']);
+    HOME_ROUND_CHOICES.forEach((rounds) => {
+      weekend.forEach((day) => {
+        expect(day.rounds).toBe(1);
+        const resolved = withHomeRounds(day, rounds);
+        expect(resolved.rounds).toBe(1);
+        expect(resolved).toBe(day);
+        expect(buildCircuit(resolved).filter((step) => step.kind === 'work')).toHaveLength(day.moves.length);
+      });
+    });
+  });
 });
 
 describe('home log', () => {

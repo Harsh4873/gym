@@ -415,8 +415,10 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
   const [rounds, setRounds] = useState<HomeRoundCount>(() => loadHomeRounds());
   const [playing, setPlaying] = useState(false);
   const audio = useRef<AudioContext | null>(null);
-  const day = useMemo(() => withHomeRounds(HOME_PLAN[dayIndex], rounds), [dayIndex, rounds]);
+  const planDay = HOME_PLAN[dayIndex];
+  const day = useMemo(() => withHomeRounds(planDay, rounds), [planDay, rounds]);
   const seconds = circuitSeconds(day);
+  const showRoundPicker = planDay.rounds > 1;
 
   const chooseRounds = (count: HomeRoundCount) => {
     setRounds(count);
@@ -478,22 +480,24 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
         <p className="home-meta">
           {formatMinutes(seconds)}, {day.moves.length} moves{day.rounds > 1 ? `, ${day.rounds} rounds` : ''}, {day.workSec}s on and {day.restSec}s rest
         </p>
-        <div className="home-rounds">
-          <span className="home-kicker" id="home-rounds-label">Rounds</span>
-          <div className="home-rounds-switch" role="group" aria-labelledby="home-rounds-label">
-            {HOME_ROUND_CHOICES.map((count) => (
-              <button
-                key={count}
-                type="button"
-                aria-label={`${count} rounds`}
-                aria-pressed={rounds === count}
-                onClick={() => chooseRounds(count)}
-              >
-                {count}
-              </button>
-            ))}
+        {showRoundPicker && (
+          <div className="home-rounds">
+            <span className="home-kicker" id="home-rounds-label">Rounds</span>
+            <div className="home-rounds-switch" role="group" aria-labelledby="home-rounds-label">
+              {HOME_ROUND_CHOICES.map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  aria-label={`${count} rounds`}
+                  aria-pressed={rounds === count}
+                  onClick={() => chooseRounds(count)}
+                >
+                  {count}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
         <button type="button" className="home-start" onClick={start}>
           <Play aria-hidden="true" /> Start
         </button>

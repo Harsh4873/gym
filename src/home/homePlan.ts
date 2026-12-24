@@ -225,7 +225,7 @@ export function saveHomeRounds(
 }
 
 export function withHomeRounds(day: HomeDay, rounds: HomeRoundCount): HomeDay {
-  return { ...day, rounds };
+  return day.rounds <= 1 ? day : { ...day, rounds };
 }
 
 function isLogEntry(value: unknown): value is HomeLogEntry {
