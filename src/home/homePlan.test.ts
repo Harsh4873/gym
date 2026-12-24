@@ -2,16 +2,22 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_HOME_ROUNDS,
   HOME_LOG_STORAGE_KEY,
   HOME_PLAN,
+  HOME_ROUND_CHOICES,
+  HOME_ROUNDS_STORAGE_KEY,
   appendHomeLog,
   buildCircuit,
   circuitSeconds,
   homeDayForDate,
   lastRepsFor,
   loadHomeLog,
+  loadHomeRounds,
   loadTrainingMode,
+  saveHomeRounds,
   saveTrainingMode,
+  withHomeRounds,
   type HomeLogEntry,
 } from './homePlan';
 
@@ -34,11 +40,12 @@ describe('home plan', () => {
     HOME_PLAN.forEach((day, index) => expect(day.weekday).toBe(index));
   });
 
-  it('keeps Monday to Friday at about ten minutes', () => {
+  it('keeps Monday to Friday at three rounds by default', () => {
     HOME_PLAN.slice(0, 5).forEach((day) => {
+      expect(day.rounds).toBe(DEFAULT_HOME_ROUNDS);
       const seconds = circuitSeconds(day);
-      expect(seconds).toBeGreaterThanOrEqual(9 * 60);
-      expect(seconds).toBeLessThanOrEqual(10 * 60 + 30);
+      expect(seconds).toBeGreaterThanOrEqual(14 * 60);
+      expect(seconds).toBeLessThanOrEqual(16 * 60);
     });
   });
 
@@ -83,6 +90,14 @@ describe('circuit timeline', () => {
     const restAfterLastMoveOfRoundOne = steps.find((step) => step.kind === 'rest' && step.previousMoveIndex === 4);
     expect(restAfterLastMoveOfRoundOne).toMatchObject({ moveIndex: 0, round: 2 });
   });
+
+  it('uses the chosen round count for work steps', () => {
+    const day = HOME_PLAN[0];
+    HOME_ROUND_CHOICES.forEach((rounds) => {
+      const steps = buildCircuit(withHomeRounds(day, rounds));
+      expect(steps.filter((step) => step.kind === 'work')).toHaveLength(day.moves.length * rounds);
+    });
+  });
 });
 
 describe('home log', () => {
@@ -95,6 +110,21 @@ describe('home log', () => {
     expect(loadTrainingMode(storage)).toBe('gym');
     saveTrainingMode('home', storage);
     expect(loadTrainingMode(storage)).toBe('home');
+  });
+
+  it('defaults home rounds to three and remembers two, three, or four', () => {
+    const storage = memoryStorage();
+    expect(DEFAULT_HOME_ROUNDS).toBe(3);
+    expect(HOME_ROUND_CHOICES).toEqual([2, 3, 4]);
+    expect(loadHomeRounds(storage)).toBe(3);
+    saveHomeRounds(2, storage);
+    expect(loadHomeRounds(storage)).toBe(2);
+    saveHomeRounds(4, storage);
+    expect(loadHomeRounds(storage)).toBe(4);
+    storage.setItem(HOME_ROUNDS_STORAGE_KEY, '1');
+    expect(loadHomeRounds(storage)).toBe(3);
+    storage.setItem(HOME_ROUNDS_STORAGE_KEY, 'nope');
+    expect(loadHomeRounds(storage)).toBe(3);
   });
 
   it('saves newest first and finds the last reps for a move', () => {
