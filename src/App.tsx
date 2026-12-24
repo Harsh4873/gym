@@ -1195,11 +1195,7 @@ function SyncStatusIndicator({ sync, compact = false }: { sync: GymSyncControlle
 }
 
 function GymLogo() {
-  return (
-    <span className="gym-logo" aria-hidden="true">
-      <Dumbbell />
-    </span>
-  );
+  return <img className="gym-logo" src={`${import.meta.env.BASE_URL}favicon.png`} alt="" width="42" height="42" />;
 }
 
 function ModeToggle({ mode, onChange }: { mode: TrainingMode; onChange: (mode: TrainingMode) => void }) {

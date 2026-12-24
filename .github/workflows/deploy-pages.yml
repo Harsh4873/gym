@@ -70,7 +70,7 @@ jobs:
       - name: Verify Pages artifact
         run: |
           test -f dist/index.html
-          test -f dist/favicon.svg
+          test -f dist/favicon.png
           test -f dist/apple-touch-icon.png
           test ! -e dist/CNAME
           find dist/assets -type f | grep -q .
