@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronLeft, Pause, Play, SkipForward, X } from 'lucide-react';
 import { MoveVisual } from './MoveVisual';
 import { formatMinutes } from './homePlan';
@@ -277,8 +278,10 @@ export function MobilityCard({ dateKey }: { dateKey: string }) {
         </ol>
       )}
 
-      {playing && (
-        <MobilityPlayer audio={audio.current} onFinish={finish} onExit={() => setPlaying(false)} />
+      {/* The player covers the screen, so it sits outside the page's own styles. */}
+      {playing && createPortal(
+        <MobilityPlayer audio={audio.current} onFinish={finish} onExit={() => setPlaying(false)} />,
+        document.body,
       )}
     </section>
   );

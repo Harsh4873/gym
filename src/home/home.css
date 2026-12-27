@@ -797,7 +797,7 @@
   white-space: nowrap;
 }
 
-.mobility-done svg {
+.mobility-card .mobility-done svg {
   width: 14px;
   height: 14px;
 }
@@ -850,12 +850,17 @@
   align-items: center;
 }
 
-.mobility-start {
+.mobility-card .mobility-start {
   min-height: 50px;
-  font-size: 17px;
+  font: 800 17px/1 var(--font-sans);
 }
 
-.mobility-toggle {
+.mobility-card .mobility-start svg {
+  width: 20px;
+  height: 20px;
+}
+
+.mobility-card .mobility-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -869,13 +874,13 @@
   cursor: pointer;
 }
 
-.mobility-toggle svg {
+.mobility-card .mobility-toggle svg {
   width: 16px;
   height: 16px;
   transition: transform 160ms ease;
 }
 
-.mobility-toggle[aria-expanded="true"] svg {
+.mobility-card .mobility-toggle[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
 
@@ -893,7 +898,7 @@
 }
 
 @media (max-width: 420px) {
-  .mobility-toggle {
+  .mobility-card .mobility-toggle {
     padding: 0 12px;
     font-size: 13px;
   }
