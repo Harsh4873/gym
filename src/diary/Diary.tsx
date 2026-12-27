@@ -18,6 +18,7 @@ import {
 import { addDays, parseDateKey, startOfWeek, toDateKey } from '../dateUtils';
 import type { FreeExerciseRecord } from '../exerciseLibrary';
 import { isSetFilled } from '../insights';
+import { MobilityCard } from '../home/MobilityRoutine';
 import { swapOptions, sessionDisplayLabel } from '../program';
 import type { Exercise, LogsByDate, Preferences, WorkoutLog } from '../types';
 import { bodyWeightHistory, draftNextSet, formatLoggedSet } from './bodyweight';
@@ -71,6 +72,8 @@ export function Diary(props: DiaryProps) {
       )}
 
       <BodyWeightCard diary={diary} />
+
+      <MobilityCard dateKey={diary.selectedDate} />
 
       {!diary.log.daySkipped && diary.sections.map((section) => {
         const done = section.items.reduce((total, item) => total + (item.skipped ? 0 : item.filledCount), 0);

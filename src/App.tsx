@@ -148,6 +148,7 @@ import type {
 } from './types';
 import { Diary, DiaryProgress } from './diary/Diary';
 import HomeView from './home/HomeView';
+import { MobilityCard } from './home/MobilityRoutine';
 import { usePhotoLoop, usePrefersReducedMotion } from './home/MoveVisual';
 import { loadTrainingMode, saveTrainingMode, type TrainingMode } from './home/homePlan';
 import { logLoadVolume, makeSetScorer } from './diary/bodyweight';
@@ -4901,6 +4902,9 @@ export default function App() {
             onShowGuide={setGuideExercise}
             onSwap={swapExerciseForDate}
           />
+        )}
+        {activeTab === 'logbook' && trainingMode === 'gym' && logbookStyle === 'classic' && (
+          <div className="classic-mobility"><MobilityCard dateKey={selectedDate} /></div>
         )}
         {activeTab === 'logbook' && trainingMode === 'gym' && logbookStyle === 'classic' && (
           <LogbookView

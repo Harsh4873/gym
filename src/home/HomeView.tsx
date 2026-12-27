@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Minus, Pause, Play, Plus, SkipForward, X } from 'lucide-react';
 import { MoveVisual } from './MoveVisual';
+import { MobilityCard } from './MobilityRoutine';
+import { CountdownRing, beep, buzz, createAudio, useWakeLock } from './playerKit';
 import {
   HOME_PLAN,
   HOME_ROUND_CHOICES,
@@ -25,100 +27,7 @@ const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', '
 
 type RepsByMove = Record<string, Array<number | null>>;
 
-/* ------------------------------------------------------------- sounds */
-
-type AudioContextCtor = typeof AudioContext;
-
-function createAudio(): AudioContext | null {
-  const Ctor = (window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioContextCtor }).webkitAudioContext);
-  if (!Ctor) return null;
-  try {
-    const context = new Ctor();
-    void context.resume();
-    return context;
-  } catch {
-    return null;
-  }
-}
-
-function beep(context: AudioContext | null, frequency: number, durationMs: number, volume = 0.18) {
-  if (!context) return;
-  try {
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    const now = context.currentTime;
-    oscillator.type = 'sine';
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationMs / 1000);
-    oscillator.connect(gain).connect(context.destination);
-    oscillator.start(now);
-    oscillator.stop(now + durationMs / 1000 + 0.02);
-  } catch {
-    // Sound is a nice-to-have.
-  }
-}
-
-function buzz(pattern: number | number[]) {
-  try {
-    navigator.vibrate?.(pattern);
-  } catch {
-    // Not every browser allows vibration.
-  }
-}
-
-function useWakeLock(active: boolean) {
-  useEffect(() => {
-    if (!active) return undefined;
-    type Sentinel = { release: () => Promise<void> };
-    const wakeLock = (navigator as unknown as { wakeLock?: { request: (type: 'screen') => Promise<Sentinel> } }).wakeLock;
-    if (!wakeLock) return undefined;
-    let sentinel: Sentinel | null = null;
-    let cancelled = false;
-    const request = () => {
-      wakeLock.request('screen').then((lock) => {
-        if (cancelled) void lock.release();
-        else sentinel = lock;
-      }).catch(() => undefined);
-    };
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') request();
-    };
-    request();
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      cancelled = true;
-      document.removeEventListener('visibilitychange', onVisible);
-      void sentinel?.release().catch(() => undefined);
-    };
-  }, [active]);
-}
-
 /* ------------------------------------------------------------- pieces */
-
-function CountdownRing({ remainingMs, totalMs, tone }: { remainingMs: number; totalMs: number; tone: string }) {
-  const radius = 54;
-  const circumference = 2 * Math.PI * radius;
-  const fraction = totalMs > 0 ? Math.max(0, Math.min(1, remainingMs / totalMs)) : 0;
-  const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
-  return (
-    <div className={`circuit-ring tone-${tone}`} aria-live="off">
-      <svg viewBox="0 0 128 128" aria-hidden="true">
-        <circle className="circuit-ring-track" cx="64" cy="64" r={radius} />
-        <circle
-          className="circuit-ring-fill"
-          cx="64"
-          cy="64"
-          r={radius}
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - fraction)}
-        />
-      </svg>
-      <span className="circuit-ring-seconds">{seconds}</span>
-    </div>
-  );
-}
 
 function RepStepper({
   value,
@@ -447,6 +356,8 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
 
   return (
     <section className="home-view" aria-labelledby="home-title">
+      <MobilityCard dateKey={todayKey} />
+
       <div className="home-days" role="tablist" aria-label="Home days">
         {HOME_PLAN.map((item) => (
           <button

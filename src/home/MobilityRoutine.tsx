@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronLeft, Pause, Play, SkipForward, X } from 'lucide-react';
+import { MoveVisual } from './MoveVisual';
+import { formatMinutes } from './homePlan';
+import {
+  MOBILITY_MOVES,
+  MOBILITY_WORK_SEC,
+  buildMobilitySteps,
+  isMobilityDone,
+  markMobilityDone,
+  mobilityWorkSeconds,
+} from './mobility';
+import { CountdownRing, beep, buzz, createAudio, useWakeLock } from './playerKit';
+import './home.css';
+
+/** Seconds before the end of a move when the next one is named. */
+const NEXT_UP_MS = 5000;
+
+function MobilityPlayer({
+  audio,
+  onFinish,
+  onExit,
+}: {
+  audio: AudioContext | null;
+  onFinish: () => void;
+  onExit: () => void;
+}) {
+  const moves = MOBILITY_MOVES;
+  const steps = useMemo(() => buildMobilitySteps(moves), [moves]);
+  const totalMs = useMemo(() => steps.reduce((sum, step) => sum + step.seconds * 1000, 0), [steps]);
+  const [index, setIndex] = useState(0);
+  const [remainingMs, setRemainingMs] = useState(steps[0].seconds * 1000);
+  const [paused, setPaused] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [confirmingExit, setConfirmingExit] = useState(false);
+  const endsAt = useRef(Date.now() + steps[0].seconds * 1000);
+  const lastCountdownBeep = useRef<number | null>(null);
+
+  useWakeLock(!finished);
+
+  const step = steps[index];
+  const move = moves[step.moveIndex];
+  const nextMove = step.kind === 'work' ? moves[step.moveIndex + 1] : undefined;
+
+  const goTo = useCallback((next: number) => {
+    lastCountdownBeep.current = null;
+    if (next >= steps.length) {
+      setFinished(true);
+      setRemainingMs(0);
+      beep(audio, 880, 220);
+      window.setTimeout(() => beep(audio, 1320, 420), 240);
+      buzz([180, 80, 180, 80, 320]);
+      return;
+    }
+    const target = steps[Math.max(0, next)];
+    setIndex(Math.max(0, next));
+    endsAt.current = Date.now() + target.seconds * 1000;
+    setRemainingMs(target.seconds * 1000);
+    beep(audio, 1046, 320, 0.22);
+    buzz(220);
+  }, [audio, steps]);
+
+  useEffect(() => {
+    if (paused || finished || confirmingExit) return undefined;
+    const timer = window.setInterval(() => {
+      const left = endsAt.current - Date.now();
+      if (left <= 0) {
+        goTo(index + 1);
+        return;
+      }
+      const secondsLeft = Math.ceil(left / 1000);
+      if (secondsLeft <= 3 && lastCountdownBeep.current !== secondsLeft) {
+        lastCountdownBeep.current = secondsLeft;
+        beep(audio, 660, 110, 0.14);
+      }
+      setRemainingMs(left);
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [audio, confirmingExit, finished, goTo, index, paused]);
+
+  const pause = () => {
+    setPaused(true);
+    setRemainingMs(Math.max(0, endsAt.current - Date.now()));
+  };
+  const resume = () => {
+    endsAt.current = Date.now() + remainingMs;
+    setPaused(false);
+  };
+  const openExit = () => {
+    if (!paused) setRemainingMs(Math.max(0, endsAt.current - Date.now()));
+    setConfirmingExit(true);
+  };
+  const closeExit = () => {
+    endsAt.current = Date.now() + remainingMs;
+    setConfirmingExit(false);
+  };
+
+  const elapsedMs = steps.slice(0, index).reduce((sum, item) => sum + item.seconds * 1000, 0)
+    + (step.seconds * 1000 - remainingMs);
+  const progress = finished ? 1 : Math.min(1, elapsedMs / totalMs);
+
+  if (finished) {
+    return (
+      <div className="circuit-player is-done" role="dialog" aria-modal="true" aria-label="Morning mobility finished">
+        <div className="circuit-progress"><span style={{ width: '100%' }} /></div>
+        <header className="circuit-top">
+          <span />
+          <strong>Done in {formatMinutes(mobilityWorkSeconds(moves))}</strong>
+          <button type="button" className="circuit-icon" aria-label="Close" onClick={onFinish}>
+            <X aria-hidden="true" />
+          </button>
+        </header>
+        <div className="circuit-done-body">
+          <h2>Nice work.</h2>
+          <p className="circuit-muted">That's your morning mobility for today.</p>
+          <ul className="circuit-summary">
+            {moves.map((item) => (
+              <li key={item.id}>
+                <MoveVisual visual={item.visual} name={item.name} playing={false} className="summary-thumb" />
+                <div className="summary-text">
+                  <strong>{item.name}</strong>
+                  <span className="circuit-muted">{MOBILITY_WORK_SEC}s</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <footer className="circuit-done-actions">
+          <button type="button" className="circuit-primary" onClick={onFinish}>Done</button>
+        </footer>
+      </div>
+    );
+  }
+
+  const tone = step.kind === 'work' ? 'work' : 'ready';
+  const showNext = !paused && nextMove !== undefined && remainingMs <= NEXT_UP_MS;
+
+  return (
+    <div className={`circuit-player tone-${tone}`} role="dialog" aria-modal="true" aria-label="Morning mobility">
+      <div className="circuit-progress"><span style={{ width: `${(progress * 100).toFixed(1)}%` }} /></div>
+      <header className="circuit-top">
+        <button type="button" className="circuit-icon" aria-label="End mobility" onClick={openExit}>
+          <X aria-hidden="true" />
+        </button>
+        <strong>Move {step.moveIndex + 1} of {moves.length}</strong>
+        <span className="circuit-top-spacer" />
+      </header>
+
+      <div className="circuit-stage">
+        <span className={`circuit-pill tone-${tone}`}>{step.kind === 'work' ? `${MOBILITY_WORK_SEC} seconds` : 'Get ready'}</span>
+        {step.kind === 'ready' && <span className="circuit-upnext">First up</span>}
+        <MoveVisual key={move.id} visual={move.visual} name={move.name} playing={!paused} className="circuit-visual" />
+        <h2 className="circuit-move">{move.name}</h2>
+        <p className="circuit-cue">{move.cue}</p>
+      </div>
+
+      <div className="circuit-bottom">
+        <p className={`circuit-muted rep-line mobility-next ${showNext ? 'is-shown' : ''}`} aria-live="polite">
+          {showNext && nextMove ? `Next: ${nextMove.name}` : '\u00a0'}
+        </p>
+        <div className="circuit-controls">
+          <button type="button" className="circuit-icon" aria-label="Previous" onClick={() => goTo(Math.max(0, index - 1))} disabled={index === 0}>
+            <ChevronLeft aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="circuit-ring-button"
+            onClick={paused ? resume : pause}
+            aria-label={paused ? 'Resume' : 'Pause'}
+          >
+            <CountdownRing remainingMs={remainingMs} totalMs={step.seconds * 1000} tone={tone} />
+            <span className="circuit-ring-state">{paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}</span>
+          </button>
+          <button type="button" className="circuit-icon" aria-label="Skip" onClick={() => goTo(index + 1)}>
+            <SkipForward aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {confirmingExit && (
+        <div className="circuit-confirm" role="alertdialog" aria-label="End mobility">
+          <div className="circuit-confirm-card">
+            <strong>End morning mobility?</strong>
+            <button type="button" className="circuit-primary" onClick={closeExit}>Keep going</button>
+            <button type="button" className="circuit-secondary danger" onClick={onExit}>End</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The daily 5-minute mobility routine: a card with every move, and a guided 30-second player. */
+export function MobilityCard({ dateKey }: { dateKey: string }) {
+  const [done, setDone] = useState(() => isMobilityDone(dateKey));
+  const [showMoves, setShowMoves] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  const titleId = `mobility-title-${dateKey}`;
+
+  useEffect(() => setDone(isMobilityDone(dateKey)), [dateKey]);
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [playing]);
+
+  const start = () => {
+    if (!audio.current) audio.current = createAudio();
+    else void audio.current.resume();
+    beep(audio.current, 784, 120, 0.12);
+    setPlaying(true);
+  };
+
+  const finish = () => {
+    markMobilityDone(dateKey);
+    setDone(true);
+    setPlaying(false);
+  };
+
+  return (
+    <section className={`mobility-card ${done ? 'is-done' : ''}`} aria-labelledby={titleId}>
+      <header className="mobility-head">
+        <div>
+          <span className="home-kicker">Every morning</span>
+          <h2 id={titleId}>Morning mobility</h2>
+          <p className="mobility-meta">
+            {formatMinutes(mobilityWorkSeconds())}, {MOBILITY_MOVES.length} moves, {MOBILITY_WORK_SEC}s each
+          </p>
+        </div>
+        {done && (
+          <span className="mobility-done">
+            <Check aria-hidden="true" /> Done
+          </span>
+        )}
+      </header>
+
+      <ol className="mobility-strip" aria-label="Morning mobility moves">
+        {MOBILITY_MOVES.map((move, index) => (
+          <li key={move.id}>
+            <MoveVisual visual={move.visual} name={move.name} playing={false} className="mobility-thumb" />
+            <span><b>{index + 1}</b> {move.name}</span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="mobility-actions">
+        <button type="button" className="home-start mobility-start" onClick={start}>
+          <Play aria-hidden="true" /> {done ? 'Go again' : 'Start'}
+        </button>
+        <button
+          type="button"
+          className="mobility-toggle"
+          aria-expanded={showMoves}
+          onClick={() => setShowMoves((current) => !current)}
+        >
+          How to do each <ChevronDown aria-hidden="true" />
+        </button>
+      </div>
+
+      {showMoves && (
+        <ol className="home-moves mobility-list">
+          {MOBILITY_MOVES.map((move, index) => (
+            <li key={move.id} className="home-move">
+              <MoveVisual visual={move.visual} name={move.name} className="home-move-visual" />
+              <div className="home-move-text">
+                <span className="home-move-index">{index + 1} · {MOBILITY_WORK_SEC}s</span>
+                <strong>{move.name}</strong>
+                <p>{move.cue}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {playing && (
+        <MobilityPlayer audio={audio.current} onFinish={finish} onExit={() => setPlaying(false)} />
+      )}
+    </section>
+  );
+}
