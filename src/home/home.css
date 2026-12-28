@@ -880,10 +880,21 @@
     text-align: left;
   }
 
+  .circuit-stage {
+    container-type: size;
+  }
+
   .circuit-visual {
     justify-self: end;
-    width: min(100%, (100dvh - 360px) * 4 / 3);
+    width: min(100%, (100dvh - 400px) * 4 / 3);
     border-width: 3px;
+  }
+
+  /* As tall as the space between the band and the controls allows. */
+  @supports (width: 1cqh) {
+    .circuit-visual {
+      width: min(100%, 100cqh * 4 / 3 - 8px);
+    }
   }
 
   .circuit-text {
