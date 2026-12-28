@@ -54,6 +54,7 @@ describe('mobility and stretch routine', () => {
   it('shows real people from the exercise library for every move, and every photo is in the app', () => {
     MOBILITY_MOVES.forEach((move) => {
       expect(move.visual.frames.length, move.name).toBeGreaterThanOrEqual(2);
+      expect(new Set(move.visual.frames).size, move.name).toBe(move.visual.frames.length);
       expect(move.cue.length, move.name).toBeGreaterThan(20);
       move.visual.frames.forEach((frame) => {
         expect(frame, frame).toMatch(/^exercises\/library\/[\w-]+\/[01]\.jpg$/);

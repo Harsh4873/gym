@@ -12,7 +12,8 @@ import {
   markMobilityDone,
   mobilityWorkSeconds,
 } from './mobility';
-import { CountdownRing, beep, buzz, createAudio, useWakeLock } from './playerKit';
+import { CountdownRing, PhaseBanner, beep, buzz, createAudio, phaseText, useWakeLock } from './playerKit';
+import type { PlayerPhase } from './playerKit';
 import './home.css';
 
 /** Seconds before the end of a move when the next one is named. */
@@ -156,7 +157,10 @@ function MobilityPlayer({
     );
   }
 
-  const tone = step.kind === 'work' ? 'work' : 'ready';
+  const tone: PlayerPhase = step.kind === 'work' ? 'work' : 'ready';
+  const banner = switchSides
+    ? { title: 'Switch sides', detail: 'Other side now' }
+    : phaseText(tone, move, `${MOBILITY_WORK_SEC} seconds`);
   const showNext = !paused && nextMove !== undefined && remainingMs <= NEXT_UP_MS;
 
   return (
@@ -170,15 +174,13 @@ function MobilityPlayer({
         <span className="circuit-top-spacer" />
       </header>
 
+      <PhaseBanner phase={tone} text={banner} alert={switchSides} />
+
       <div className="circuit-stage">
-        <span className={`circuit-pill tone-${tone}`}>
-          {step.kind === 'work' ? (switchSides ? 'Switch sides' : `${MOBILITY_WORK_SEC} seconds`) : 'Get ready'}
-        </span>
-        {step.kind === 'ready' && <span className="circuit-upnext">First up</span>}
         <MoveVisual key={move.id} visual={move.visual} name={move.name} playing={!paused} className="circuit-visual" />
         <h2 className="circuit-move">{move.name}</h2>
         <p className="circuit-cue">{move.cue}</p>
-        {move.photoNote && <p className="circuit-cue mobility-photo-note">{move.photoNote}</p>}
+        {move.photoNote && <p className="circuit-cue circuit-photo-note">{move.photoNote}</p>}
       </div>
 
       <div className="circuit-bottom">

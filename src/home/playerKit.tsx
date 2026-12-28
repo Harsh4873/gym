@@ -94,3 +94,26 @@ export function CountdownRing({ remainingMs, totalMs, tone }: { remainingMs: num
     </div>
   );
 }
+
+export type PlayerPhase = 'work' | 'rest' | 'ready';
+
+export interface PhaseText {
+  title: string;
+  detail: string;
+}
+
+/** What the big band at the top of a player says, so rest and go time read from across the room. */
+export function phaseText(phase: PlayerPhase, move: { name: string; hold?: boolean }, workDetail?: string): PhaseText {
+  if (phase === 'rest') return { title: 'Rest', detail: `Next: ${move.name}` };
+  if (phase === 'ready') return { title: 'Get ready', detail: `First up: ${move.name}` };
+  return { title: 'Go', detail: workDetail ?? (move.hold ? 'Hold it' : 'As many reps as you can') };
+}
+
+export function PhaseBanner({ phase, text, alert = false }: { phase: PlayerPhase; text: PhaseText; alert?: boolean }) {
+  return (
+    <div className={`circuit-phase tone-${phase}${alert ? ' is-alert' : ''}`} role="status" aria-live="polite">
+      <strong>{text.title}</strong>
+      <span>{text.detail}</span>
+    </div>
+  );
+}

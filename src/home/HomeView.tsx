@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Minus, Pause, Play, Plus, SkipForward, X } from 'lucide-react';
 import { MoveVisual } from './MoveVisual';
 import { MobilityCard } from './MobilityRoutine';
-import { CountdownRing, beep, buzz, createAudio, useWakeLock } from './playerKit';
+import { CountdownRing, PhaseBanner, beep, buzz, createAudio, phaseText, useWakeLock } from './playerKit';
+import type { PlayerPhase } from './playerKit';
 import {
   HOME_PLAN,
   HOME_ROUND_CHOICES,
@@ -242,8 +243,7 @@ function CircuitPlayer({
 
   const previousStep = step.kind === 'rest' ? steps[index - 1] : undefined;
   const previousMove = step.previousMoveIndex !== undefined ? day.moves[step.previousMoveIndex] : undefined;
-  const stageLabel = step.kind === 'work' ? (move.hold ? 'Hold' : 'As many reps as you can') : step.kind === 'rest' ? 'Rest' : 'Get ready';
-  const tone = step.kind === 'work' ? 'work' : step.kind === 'rest' ? 'rest' : 'ready';
+  const tone: PlayerPhase = step.kind === 'work' ? 'work' : step.kind === 'rest' ? 'rest' : 'ready';
 
   return (
     <div className={`circuit-player tone-${tone}`} role="dialog" aria-modal="true" aria-label={`${day.short} home circuit`}>
@@ -258,12 +258,13 @@ function CircuitPlayer({
         <span className="circuit-top-spacer" />
       </header>
 
+      <PhaseBanner phase={tone} text={phaseText(tone, move)} />
+
       <div className="circuit-stage">
-        <span className={`circuit-pill tone-${tone}`}>{stageLabel}</span>
-        {step.kind !== 'work' && <span className="circuit-upnext">{step.kind === 'rest' ? 'Up next' : 'First up'}</span>}
         <MoveVisual key={move.id} visual={move.visual} name={move.name} playing={!paused} className="circuit-visual" />
         <h2 className="circuit-move">{move.name}</h2>
         <p className="circuit-cue">{move.cue}</p>
+        {move.photoNote && <p className="circuit-cue circuit-photo-note">{move.photoNote}</p>}
       </div>
 
       <div className="circuit-bottom">
@@ -434,6 +435,7 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
                 <span className="home-move-index">{index + 1}</span>
                 <strong>{item.name}</strong>
                 <p>{item.cue}</p>
+                {item.photoNote && <p className="mobility-photo-note">{item.photoNote}</p>}
                 {!item.hold && last && (
                   <span className="home-move-last">Last: {last.map((value) => value ?? '–').join(', ')}</span>
                 )}

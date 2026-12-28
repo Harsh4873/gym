@@ -1,3 +1,4 @@
+import { libraryFrame as library, libraryPhoto } from './homePlan';
 import type { HomeMove, MoveVisual } from './homePlan';
 
 /** Seconds on each move. The routine runs straight through with no rest. */
@@ -8,15 +9,11 @@ export const MOBILITY_STORAGE_KEY = 'harsh-gym-mobility-v1';
 const MAX_SAVED_DAYS = 400;
 
 export interface MobilityMove extends HomeMove {
-  /** Shown when the photos are a close variation instead of the exact move. */
-  photoNote?: string;
   /** A one-sided hold: the player calls the switch halfway through. */
   switchHalfway?: boolean;
 }
 
 const photos = (...frames: string[]): MoveVisual => ({ frames });
-const library = (folder: string, frame: number) => `exercises/library/${folder}/${frame}.jpg`;
-const libraryPhoto = (folder: string): MoveVisual => photos(library(folder, 0), library(folder, 1));
 
 /**
  * The daily mobility and stretch routine: the standing mobility moves, then the
@@ -36,7 +33,7 @@ export const MOBILITY_MOVES: MobilityMove[] = [
     id: 'mobility-arm-circles',
     name: 'Arm circles',
     cue: 'Straight arms out to the sides. Make big circles up overhead and back down, and switch direction halfway. Shoulder mobility.',
-    visual: libraryPhoto('Arm_Circles'),
+    visual: libraryPhoto('Arm_Circles', { zoom: 1.5, x: 0.5, y: 0.35 }),
     hold: true,
   },
   {
@@ -104,7 +101,12 @@ export const MOBILITY_MOVES: MobilityMove[] = [
     id: 'stretch-hip-flexor',
     name: 'Hip flexor stretch',
     cue: 'Kneel in a lunge with the back knee down. Squeeze the back glute and shift your hips forward. Switch sides halfway.',
-    visual: libraryPhoto('Kneeling_Hip_Flexor'),
+    // Step down from a lunge into the kneel, then shift the hips forward.
+    visual: {
+      frames: [library('Standing_Hip_Flexors', 1), library('Kneeling_Hip_Flexor', 0), library('Kneeling_Hip_Flexor', 1)],
+      mirrored: [0],
+    },
+    photoNote: 'The photos show lowering into it. Stay down with the back knee on the floor.',
     hold: true,
     switchHalfway: true,
   },
@@ -127,7 +129,9 @@ export const MOBILITY_MOVES: MobilityMove[] = [
     id: 'stretch-childs-pose',
     name: "Child's pose",
     cue: 'Sit your hips back to your heels, arms long on the floor, forehead down. Breathe into your back.',
-    visual: libraryPhoto('Childs_Pose'),
+    // Sit back from all fours into the pose.
+    visual: photos(library('Cat_Stretch', 0), library('Childs_Pose', 0), library('Childs_Pose', 1)),
+    photoNote: 'The photos show sitting back from all fours. Stay down once you get there.',
     hold: true,
   },
   {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { MoveVisual as MoveVisualSpec } from './homePlan';
 
 const FRAME_MS = 1100;
@@ -28,6 +29,16 @@ export function usePhotoLoop(count: number, playing: boolean): number {
   return frame % Math.max(1, count);
 }
 
+/** Zoom toward the focus point, and flip the frame when its photo was taken from the other side. */
+function frameStyle(zoom: number | undefined, origin: string | undefined, mirror: boolean): CSSProperties | undefined {
+  const transforms = [zoom && zoom !== 1 ? `scale(${zoom})` : '', mirror ? 'scaleX(-1)' : ''].filter(Boolean);
+  if (!origin && transforms.length === 0) return undefined;
+  return {
+    ...(origin ? { objectPosition: origin, transformOrigin: origin } : {}),
+    ...(transforms.length ? { transform: transforms.join(' ') } : {}),
+  };
+}
+
 export function MoveVisual({
   visual,
   name,
@@ -40,6 +51,8 @@ export function MoveVisual({
   className?: string;
 }) {
   const frame = usePhotoLoop(visual.frames.length, playing);
+  const { focus, mirrored = [] } = visual;
+  const origin = focus ? `${focus.x * 100}% ${focus.y * 100}%` : undefined;
   return (
     <div className={`move-visual ${className}`}>
       <div className="move-photo" role="img" aria-label={`${name} demonstration`}>
@@ -51,6 +64,7 @@ export function MoveVisual({
             loading="lazy"
             draggable={false}
             className={index === frame ? 'is-shown' : ''}
+            style={frameStyle(focus?.zoom, origin, mirrored.includes(index))}
           />
         ))}
       </div>

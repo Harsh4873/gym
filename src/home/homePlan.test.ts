@@ -55,9 +55,12 @@ describe('home plan', () => {
     expect(names).toContain('In-and-outs');
   });
 
-  it('shows a photo of a person for every move', () => {
+  it('shows moving photos of a person for every move', () => {
     HOME_PLAN.flatMap((day) => day.moves).forEach((move) => {
-      expect(move.visual.frames.length, move.name).toBeGreaterThan(0);
+      expect(move.visual.frames.length, move.name).toBeGreaterThanOrEqual(2);
+      expect(new Set(move.visual.frames).size, move.name).toBe(move.visual.frames.length);
+      (move.visual.mirrored ?? []).forEach((index) => expect(index, move.name).toBeLessThan(move.visual.frames.length));
+      if (move.visual.focus) expect(move.visual.focus.zoom, move.name).toBeGreaterThanOrEqual(1);
       move.visual.frames.forEach((frame) => {
         expect(frame, move.name).toMatch(/\.jpg$/);
         expect(existsSync(resolve('public', frame)), frame).toBe(true);
