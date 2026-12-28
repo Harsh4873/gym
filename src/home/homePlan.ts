@@ -52,7 +52,7 @@ export const libraryPhoto = (folder: string, focus?: PhotoFocus): MoveVisual => 
 /** Every home move, keyed by id. Photo paths are relative to the app's base URL. */
 export const HOME_MOVES = {
   pushUps: { id: 'push-ups', name: 'Push-ups', cue: 'Hands under shoulders, body in one line, chest to the floor.', visual: libraryPhoto('Pushups') },
-  towelCurls: { id: 'towel-curls', name: 'Towel curls', cue: 'Towel under one foot, curl up while the foot pushes down against you.', visual: libraryPhoto('Dumbbell_Bicep_Curl', { zoom: 1.5, x: 0.5, y: 0.32 }), photoNote: 'The photos use dumbbells. Use a towel under one foot instead.' },
+  towelCurls: { id: 'towel-curls', name: 'Towel curls', cue: 'Towel under one foot, curl up while the foot pushes down against you.', visual: libraryPhoto('Dumbbell_Bicep_Curl', { zoom: 1.35, x: 0.5, y: 0.15 }), photoNote: 'The photos use dumbbells. Use a towel under one foot instead.' },
   diamondPushUps: { id: 'diamond-push-ups', name: 'Diamond push-ups', cue: 'Hands together under your chest, elbows tucked back.', visual: libraryPhoto('Push-Ups_-_Close_Triceps_Position') },
   inAndOuts: { id: 'in-and-outs', name: 'In-and-outs', cue: 'Sit back on your hands, pull knees to chest, then kick them out.', visual: libraryPhoto('Seated_Flat_Bench_Leg_Pull-In') },
   legRaises: { id: 'leg-raises', name: 'Leg raises', cue: 'Lie flat, legs straight, raise to vertical and lower slowly.', visual: libraryPhoto('Flat_Bench_Lying_Leg_Raise') },
@@ -62,7 +62,7 @@ export const HOME_MOVES = {
   pikePushUps: { id: 'pike-push-ups', name: 'Pike push-ups', cue: 'Hips high, lower the top of your head toward your hands.', visual: photos('exercises/home/pike-0.jpg', 'exercises/home/pike-1.jpg') },
   mountainClimbers: { id: 'mountain-climbers', name: 'Mountain climbers', cue: 'High plank, drive knees to chest one at a time, fast.', visual: libraryPhoto('Mountain_Climbers') },
   declinePushUps: { id: 'decline-push-ups', name: 'Decline push-ups', cue: 'Feet up on a chair, hands on the floor, chest down.', visual: libraryPhoto('Decline_Push-Up') },
-  towelHammerCurls: { id: 'towel-hammer-curls', name: 'Towel hammer curls', cue: 'Like towel curls, thumbs up, squeeze at the top.', visual: libraryPhoto('Hammer_Curls', { zoom: 1.5, x: 0.5, y: 0.32 }), photoNote: 'The photos use dumbbells. Use a towel instead.' },
+  towelHammerCurls: { id: 'towel-hammer-curls', name: 'Towel hammer curls', cue: 'Like towel curls, thumbs up, squeeze at the top.', visual: libraryPhoto('Hammer_Curls', { zoom: 1.35, x: 0.5, y: 0.15 }), photoNote: 'The photos use dumbbells. Use a towel instead.' },
   chairDips: { id: 'chair-dips', name: 'Chair dips', cue: 'Hands on the chair edge, lower until elbows reach 90°, press up.', visual: libraryPhoto('Bench_Dips') },
   proneYRaises: { id: 'prone-y-raises', name: 'Prone Y-raises', cue: 'Face down, arms in a Y, thumbs up. Lift your arms and chest, keep your legs down.', visual: libraryPhoto('Superman') },
   shoulderTaps: { id: 'plank-shoulder-taps', name: 'Plank shoulder taps', cue: 'High plank, tap the opposite shoulder, keep hips still.', visual: libraryPhoto('Alternating_Renegade_Row', { zoom: 1.3, x: 0.5, y: 0.55 }), photoNote: 'The photos row a kettlebell. Keep both hands on the floor and tap the opposite shoulder instead.' },
@@ -72,7 +72,7 @@ export const HOME_MOVES = {
   supermans: { id: 'supermans', name: 'Supermans', cue: 'Face down, lift arms, chest and legs, pause, lower.', visual: libraryPhoto('Superman') },
   flutterKicks: { id: 'flutter-kicks', name: 'Flutter kicks', cue: 'On your back, legs straight and low, small fast kicks.', visual: libraryPhoto('Scissor_Kick') },
   widePushUps: { id: 'wide-push-ups', name: 'Wide push-ups', cue: 'Hands wider than shoulders, chest to the floor.', visual: libraryPhoto('Push-Up_Wide') },
-  slowTowelCurls: { id: 'slow-towel-curls', name: 'Slow towel curls', cue: 'Towel curls with 3 seconds on the way down.', visual: libraryPhoto('Dumbbell_Bicep_Curl', { zoom: 1.5, x: 0.5, y: 0.32 }), photoNote: 'The photos use dumbbells. Use a towel under one foot instead.' },
+  slowTowelCurls: { id: 'slow-towel-curls', name: 'Slow towel curls', cue: 'Towel curls with 3 seconds on the way down.', visual: libraryPhoto('Dumbbell_Bicep_Curl', { zoom: 1.35, x: 0.5, y: 0.15 }), photoNote: 'The photos use dumbbells. Use a towel under one foot instead.' },
   counterTriceps: { id: 'counter-triceps-extensions', name: 'Counter triceps extensions', cue: 'Hands on a counter edge, bend only the elbows, press back up.', visual: libraryPhoto('Body_Tricep_Press') },
   reverseCrunches: { id: 'reverse-crunches', name: 'Reverse crunches', cue: 'Knees bent, curl hips off the floor toward your chest.', visual: libraryPhoto('Reverse_Crunch') },
   bicycleCrunches: { id: 'bicycle-crunches', name: 'Bicycle crunches', cue: 'Elbow to opposite knee, other leg straight, alternate.', visual: libraryPhoto('Air_Bike') },
