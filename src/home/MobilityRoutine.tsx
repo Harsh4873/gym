@@ -45,6 +45,16 @@ function MobilityPlayer({
   const move = moves[step.moveIndex];
   const nextStep = step.kind === 'work' ? steps[index + 1] : undefined;
   const nextMove = nextStep ? moves[nextStep.moveIndex] : undefined;
+  const upcomingMove = index + 1 < steps.length ? moves[steps[index + 1].moveIndex] : undefined;
+
+  // Fetch the next move's photos ahead of time, so its picture is there the moment it starts.
+  useEffect(() => {
+    if (!upcomingMove) return;
+    for (const src of upcomingMove.visual.frames) {
+      const image = new Image();
+      image.src = `${import.meta.env.BASE_URL}${src}`;
+    }
+  }, [upcomingMove]);
   const switchSides = step.kind === 'work' && move.switchHalfway === true && remainingMs <= (step.seconds * 1000) / 2;
 
   const goTo = useCallback((next: number) => {
