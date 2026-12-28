@@ -547,31 +547,31 @@ export const LEGS_TARGET: ExerciseTarget = { sets: 3, repMin: 8, repMax: 12, res
 export const ABS_TARGET: ExerciseTarget = { sets: 3, repMin: 10, repMax: 15, restSeconds: 60, setStructure: 'standard' };
 
 export const DEFAULT_PROGRAM: Record<SessionId, ProgramEntry[]> = {
-  'Mon CBAT': [...sessionStretch(), ...sessionLifts('Mon CBAT', [
+  'Mon CBAT': [...sessionLifts('Mon CBAT', [
     { slot: 7, name: 'Flat Bench', target: UPPER_DROP_TARGET },
     { slot: 8, name: 'Incline Curls', target: UPPER_DROP_TARGET },
     { slot: 9, name: 'Rope Pushdown', target: UPPER_DROP_TARGET },
     { slot: 10, name: 'Leg Raises', target: ABS_TARGET },
   ])],
-  'Tue LBSA': [...sessionStretch(), ...sessionLifts('Tue LBSA', [
+  'Tue LBSA': [...sessionLifts('Tue LBSA', [
     { slot: 7, name: 'Leg Press', target: LEGS_TARGET },
     { slot: 8, name: 'Lat Pulldown', target: UPPER_DROP_TARGET },
     { slot: 9, name: 'Dumbbell Shoulder Press', target: UPPER_DROP_TARGET },
     { slot: 10, name: 'Incline Sit-Ups', target: ABS_TARGET },
   ])],
-  'Wed CBTS': [...sessionStretch(), ...sessionLifts('Wed CBTS', [
+  'Wed CBTS': [...sessionLifts('Wed CBTS', [
     { slot: 7, name: 'Incline DB Press', target: UPPER_DROP_TARGET },
     { slot: 8, name: 'Face-Away Cable Curls', target: UPPER_DROP_TARGET },
     { slot: 9, name: 'Overhead Extension', target: UPPER_DROP_TARGET },
     { slot: 10, name: 'Lateral Raises', target: UPPER_DROP_TARGET },
   ])],
-  'Thu LBSA': [...sessionStretch(), ...sessionLifts('Thu LBSA', [
+  'Thu LBSA': [...sessionLifts('Thu LBSA', [
     { slot: 7, name: 'DB Romanian Deadlift', target: LEGS_TARGET },
     { slot: 8, name: 'Cable Row', target: UPPER_DROP_TARGET },
     { slot: 9, name: 'Face Pulls', target: UPPER_DROP_TARGET },
     { slot: 10, name: 'Ab Machine', target: ABS_TARGET },
   ])],
-  'Fri CBAT': [...sessionStretch(), ...sessionLifts('Fri CBAT', [
+  'Fri CBAT': [...sessionLifts('Fri CBAT', [
     { slot: 7, name: 'Cable Flyes', target: UPPER_DROP_TARGET },
     { slot: 8, name: 'Hammer Curls', target: UPPER_DROP_TARGET },
     { slot: 9, name: 'Dips', target: UPPER_DROP_TARGET },
@@ -1268,6 +1268,29 @@ const SHIPPED_DEFAULT_PROGRAM_V18: Partial<Record<LegacySessionId, Record<number
   },
 };
 
+/**
+ * The daily stretch block v21 shipped at the start of each weekday session.
+ * v22 folds it into the guided mobility and stretch routine, so these slots are
+ * retired: a stored copy is recognised here and dropped at the next migration.
+ */
+const SHIPPED_DEFAULT_PROGRAM_V21_STRETCH: Partial<Record<SessionId, Record<number, string>>> = Object.fromEntries(
+  SESSION_IDS.map((session) => [session, Object.fromEntries(STRETCH_ROUTINE.map(({ slot, name }) => [slot, name]))]),
+);
+
+/** Exercise id to name for every weekday stretch slot v22 retired. */
+export const RETIRED_WEEKDAY_STRETCH: ReadonlyMap<string, string> = new Map(
+  SESSION_IDS.flatMap((session) => STRETCH_ROUTINE.map(({ slot, name }) => [buildExerciseId(session, slot), name] as const)),
+);
+
+/**
+ * A stored copy of a retired weekday stretch: its slot id, still a stretch or
+ * still under the name it shipped with. A slot renamed into a lift is kept.
+ */
+export function isRetiredWeekdayStretch(exercise: Pick<Exercise, 'id' | 'name' | 'kind'>): boolean {
+  const shippedName = RETIRED_WEEKDAY_STRETCH.get(exercise.id);
+  return shippedName !== undefined && (exercise.kind === 'stretch' || exercise.name === shippedName);
+}
+
 const SHIPPED_SLOT_GROUPS: Record<Weekday, Record<number, string>>[] = [
   SHIPPED_DEFAULT_PROGRAM_V4,
   SHIPPED_DEFAULT_PROGRAM_V5,
@@ -1313,6 +1336,12 @@ export const SHIPPED_DEFAULT_EXERCISE_NAMES: ReadonlyMap<string, ReadonlySet<str
     }
     for (const entry of [...(LEGACY_DEFAULT_PROGRAM[session] ?? []), ...(V20_DEFAULT_PROGRAM[session as keyof typeof V20_DEFAULT_PROGRAM] ?? [])]) {
       record(buildExerciseId(session, entry.slot), entry.name);
+    }
+  }
+
+  for (const session of PROGRAM_SESSION_IDS) {
+    for (const [slot, name] of Object.entries(SHIPPED_DEFAULT_PROGRAM_V21_STRETCH[session] ?? {})) {
+      record(buildExerciseId(session, Number(slot)), name);
     }
   }
 

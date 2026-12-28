@@ -328,6 +328,7 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
   const day = useMemo(() => withHomeRounds(planDay, rounds), [planDay, rounds]);
   const seconds = circuitSeconds(day);
   const showRoundPicker = planDay.rounds > 1;
+  const isRestDay = planDay.moves.length === 0;
 
   const chooseRounds = (count: HomeRoundCount) => {
     setRounds(count);
@@ -357,6 +358,8 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
   return (
     <section className="home-view" aria-labelledby="home-title">
       <MobilityCard dateKey={todayKey} />
+
+      <h2 className="home-section-title">Home workout</h2>
 
       <div className="home-days" role="tablist" aria-label="Home days">
         {HOME_PLAN.map((item) => (
@@ -388,9 +391,11 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
             <ChevronRight aria-hidden="true" />
           </button>
         </div>
-        <p className="home-meta">
-          {formatMinutes(seconds)}, {day.moves.length} moves{day.rounds > 1 ? `, ${day.rounds} rounds` : ''}, {day.workSec}s on and {day.restSec}s rest
-        </p>
+        {isRestDay ? null : (
+          <p className="home-meta">
+            {formatMinutes(seconds)}, {day.moves.length} moves{day.rounds > 1 ? `, ${day.rounds} rounds` : ''}, {day.workSec}s on and {day.restSec}s rest
+          </p>
+        )}
         {showRoundPicker && (
           <div className="home-rounds">
             <span className="home-kicker" id="home-rounds-label">Rounds</span>
@@ -409,15 +414,17 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
             </div>
           </div>
         )}
-        <button type="button" className="home-start" onClick={start}>
-          <Play aria-hidden="true" /> Start
-        </button>
+        {!isRestDay && (
+          <button type="button" className="home-start" onClick={start}>
+            <Play aria-hidden="true" /> Start
+          </button>
+        )}
         <p className="home-note">
           {day.note ?? `Same muscles as the gym plan for ${WEEKDAY_NAMES[day.weekday]}, so do whichever suits you.`}
         </p>
       </div>
 
-      <ol className="home-moves">
+      {!isRestDay && <ol className="home-moves">
         {day.moves.map((item, index) => {
           const last = lastRepsFor(log, item.id);
           return (
@@ -434,7 +441,7 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
             </li>
           );
         })}
-      </ol>
+      </ol>}
 
       {recent.length > 0 && (
         <div className="home-recent">
@@ -453,7 +460,7 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
         </div>
       )}
 
-      {playing && (
+      {playing && !isRestDay && (
         <CircuitPlayer
           day={day}
           dateKey={todayKey}

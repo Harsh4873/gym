@@ -56,7 +56,7 @@ describe('v21 sync payloads', () => {
     const alternative = swapOptions(shoulder)[2];
     program['Tue LBSA'] = program['Tue LBSA'].map((exercise) => exercise.id === shoulder.id ? alternative : exercise);
     const parsed = parseCore({ schemaVersion: 1, clientId: 'client-a', programSchemaVersion: PROGRAM_SCHEMA_VERSION, program });
-    expect(parsed?.programSchemaVersion).toBe(21);
+    expect(parsed?.programSchemaVersion).toBe(PROGRAM_SCHEMA_VERSION);
     expect(normalizeProgram(parsed?.program)['Tue LBSA'].find((exercise) => exercise.id === alternative.id)?.target.setStructure).toBe('upper-drop');
     const log = workout({ exerciseSnapshot: [alternative] });
     expect(createWorkoutLogCandidate(log, 'client-a').log.exerciseSnapshot?.[0]).toEqual(alternative);

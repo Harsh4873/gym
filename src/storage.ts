@@ -4,6 +4,7 @@ import {
   isProgramDay,
   isRetiredCourtSport,
   isBannedAbExercise,
+  isRetiredWeekdayStretch,
   LOWER_BODY_TARGET,
   LOWER_BODY_TARGET_V18,
   programDaySlug,
@@ -38,7 +39,7 @@ export const EXERCISE_ORDER_STORAGE_KEY = 'harsh-gym-exercise-order-v1';
 export const PROGRAM_STORAGE_KEY = 'harsh-gym-program-v1';
 export const PREFERENCES_STORAGE_KEY = 'harsh-gym-preferences-v1';
 export const GYM_BACKUP_VERSION = 1 as const;
-export const PROGRAM_SCHEMA_VERSION = 21;
+export const PROGRAM_SCHEMA_VERSION = 22;
 const PREFERENCES_SCHEMA_VERSION = 1;
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -842,14 +843,29 @@ function reconcileProgramWithDefaults(
  * Bring a program saved under an older schema up to the current default.
  * v7 and v9 were full resets; v10–v17 preserved weekday additions; v18 replaced
  * the weekday split with the date-anchored cycle; v19 added the Sunday walk
- * and abs day; v20 installed the Upper/Lower split; v21 installs CBAT/LBSA.
+ * and abs day; v20 installed the Upper/Lower split; v21 installs CBAT/LBSA;
+ * v22 moves the weekday warm-up stretch into the guided mobility routine.
  * Logged sets are untouched.
  */
 export function upgradeProgram(program: ProgramByDay, fromVersion: number): ProgramByDay {
   if (fromVersion >= PROGRAM_SCHEMA_VERSION) {
     return program;
   }
+  if (fromVersion >= 21) {
+    // v21 plans can hold swapped lifts, which a full reconcile would undo.
+    // v22 only retires the weekday warm-up stretch, so remove just that.
+    return retireWeekdayStretch(program);
+  }
   return reconcileProgramWithDefaults(program, fromVersion < 18);
+}
+
+function retireWeekdayStretch(program: ProgramByDay): ProgramByDay {
+  return PROGRAM_SESSION_IDS.reduce((next, day) => {
+    next[day] = program[day]
+      .filter((exercise) => !isRetiredWeekdayStretch(exercise))
+      .map((exercise) => ({ ...exercise, target: { ...exercise.target } }));
+    return next;
+  }, {} as ProgramByDay);
 }
 
 export function loadProgram(): ProgramByDay {

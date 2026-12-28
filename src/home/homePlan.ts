@@ -107,10 +107,11 @@ export const HOME_PLAN: HomeDay[] = [
     note: 'Keep an easy pace.',
   },
   {
-    weekday: 6, short: 'Sun', title: 'Mobility', standsInFor: 'Rest day',
-    workSec: 45, restSec: 15, rounds: 1,
-    moves: [M.catCow, M.birdDog, M.lyingTwist, M.seatedTwist, M.figureFour],
-    note: 'A slow stretch for the end of the week.',
+    // Sunday's stretch moved into the daily mobility and stretch routine.
+    weekday: 6, short: 'Sun', title: 'Rest day', standsInFor: 'Rest day',
+    workSec: 30, restSec: 30, rounds: 1,
+    moves: [],
+    note: 'No home workout today. Do the mobility and stretch, then walk or play badminton if you like.',
   },
 ];
 

@@ -5,6 +5,7 @@ import { MoveVisual } from './MoveVisual';
 import { formatMinutes } from './homePlan';
 import {
   MOBILITY_MOVES,
+  MOBILITY_ROUNDS,
   MOBILITY_WORK_SEC,
   buildMobilitySteps,
   isMobilityDone,
@@ -36,15 +37,19 @@ function MobilityPlayer({
   const [confirmingExit, setConfirmingExit] = useState(false);
   const endsAt = useRef(Date.now() + steps[0].seconds * 1000);
   const lastCountdownBeep = useRef<number | null>(null);
+  const switchCalled = useRef(false);
 
   useWakeLock(!finished);
 
   const step = steps[index];
   const move = moves[step.moveIndex];
-  const nextMove = step.kind === 'work' ? moves[step.moveIndex + 1] : undefined;
+  const nextStep = step.kind === 'work' ? steps[index + 1] : undefined;
+  const nextMove = nextStep ? moves[nextStep.moveIndex] : undefined;
+  const switchSides = step.kind === 'work' && move.switchHalfway === true && remainingMs <= (step.seconds * 1000) / 2;
 
   const goTo = useCallback((next: number) => {
     lastCountdownBeep.current = null;
+    switchCalled.current = false;
     if (next >= steps.length) {
       setFinished(true);
       setRemainingMs(0);
@@ -70,6 +75,14 @@ function MobilityPlayer({
         return;
       }
       const secondsLeft = Math.ceil(left / 1000);
+      const current = steps[index];
+      if (current.kind === 'work' && moves[current.moveIndex].switchHalfway && !switchCalled.current
+        && left <= (current.seconds * 1000) / 2) {
+        switchCalled.current = true;
+        beep(audio, 880, 160, 0.16);
+        window.setTimeout(() => beep(audio, 880, 160, 0.16), 200);
+        buzz([90, 60, 90]);
+      }
       if (secondsLeft <= 3 && lastCountdownBeep.current !== secondsLeft) {
         lastCountdownBeep.current = secondsLeft;
         beep(audio, 660, 110, 0.14);
@@ -77,7 +90,7 @@ function MobilityPlayer({
       setRemainingMs(left);
     }, 100);
     return () => window.clearInterval(timer);
-  }, [audio, confirmingExit, finished, goTo, index, paused]);
+  }, [audio, confirmingExit, finished, goTo, index, moves, paused, steps]);
 
   const pause = () => {
     setPaused(true);
@@ -102,7 +115,7 @@ function MobilityPlayer({
 
   if (finished) {
     return (
-      <div className="circuit-player is-done" role="dialog" aria-modal="true" aria-label="Morning mobility finished">
+      <div className="circuit-player is-done" role="dialog" aria-modal="true" aria-label="Mobility and stretch finished">
         <div className="circuit-progress"><span style={{ width: '100%' }} /></div>
         <header className="circuit-top">
           <span />
@@ -113,14 +126,14 @@ function MobilityPlayer({
         </header>
         <div className="circuit-done-body">
           <h2>Nice work.</h2>
-          <p className="circuit-muted">That's your morning mobility for today.</p>
+          <p className="circuit-muted">That's your mobility and stretch for today.</p>
           <ul className="circuit-summary">
             {moves.map((item) => (
               <li key={item.id}>
                 <MoveVisual visual={item.visual} name={item.name} playing={false} className="summary-thumb" />
                 <div className="summary-text">
                   <strong>{item.name}</strong>
-                  <span className="circuit-muted">{MOBILITY_WORK_SEC}s</span>
+                  <span className="circuit-muted">{MOBILITY_ROUNDS} × {MOBILITY_WORK_SEC}s</span>
                 </div>
               </li>
             ))}
@@ -137,27 +150,32 @@ function MobilityPlayer({
   const showNext = !paused && nextMove !== undefined && remainingMs <= NEXT_UP_MS;
 
   return (
-    <div className={`circuit-player tone-${tone}`} role="dialog" aria-modal="true" aria-label="Morning mobility">
+    <div className={`circuit-player tone-${tone}`} role="dialog" aria-modal="true" aria-label="Mobility and stretch">
       <div className="circuit-progress"><span style={{ width: `${(progress * 100).toFixed(1)}%` }} /></div>
       <header className="circuit-top">
         <button type="button" className="circuit-icon" aria-label="End mobility" onClick={openExit}>
           <X aria-hidden="true" />
         </button>
-        <strong>Move {step.moveIndex + 1} of {moves.length}</strong>
+        <strong>Round {step.round} of {MOBILITY_ROUNDS}, move {step.moveIndex + 1} of {moves.length}</strong>
         <span className="circuit-top-spacer" />
       </header>
 
       <div className="circuit-stage">
-        <span className={`circuit-pill tone-${tone}`}>{step.kind === 'work' ? `${MOBILITY_WORK_SEC} seconds` : 'Get ready'}</span>
+        <span className={`circuit-pill tone-${tone}`}>
+          {step.kind === 'work' ? (switchSides ? 'Switch sides' : `${MOBILITY_WORK_SEC} seconds`) : 'Get ready'}
+        </span>
         {step.kind === 'ready' && <span className="circuit-upnext">First up</span>}
         <MoveVisual key={move.id} visual={move.visual} name={move.name} playing={!paused} className="circuit-visual" />
         <h2 className="circuit-move">{move.name}</h2>
         <p className="circuit-cue">{move.cue}</p>
+        {move.photoNote && <p className="circuit-cue mobility-photo-note">{move.photoNote}</p>}
       </div>
 
       <div className="circuit-bottom">
         <p className={`circuit-muted rep-line mobility-next ${showNext ? 'is-shown' : ''}`} aria-live="polite">
-          {showNext && nextMove ? `Next: ${nextMove.name}` : '\u00a0'}
+          {showNext && nextMove && nextStep
+            ? `Next: ${nextMove.name}${nextStep.round !== step.round ? `, round ${nextStep.round}` : ''}`
+            : '\u00a0'}
         </p>
         <div className="circuit-controls">
           <button type="button" className="circuit-icon" aria-label="Previous" onClick={() => goTo(Math.max(0, index - 1))} disabled={index === 0}>
@@ -181,7 +199,7 @@ function MobilityPlayer({
       {confirmingExit && (
         <div className="circuit-confirm" role="alertdialog" aria-label="End mobility">
           <div className="circuit-confirm-card">
-            <strong>End morning mobility?</strong>
+            <strong>End mobility and stretch?</strong>
             <button type="button" className="circuit-primary" onClick={closeExit}>Keep going</button>
             <button type="button" className="circuit-secondary danger" onClick={onExit}>End</button>
           </div>
@@ -191,7 +209,7 @@ function MobilityPlayer({
   );
 }
 
-/** The daily 5-minute mobility routine: a card with every move, and a guided 30-second player. */
+/** The daily mobility and stretch routine: a card with every move, and a guided 30-second player. */
 export function MobilityCard({ dateKey }: { dateKey: string }) {
   const [done, setDone] = useState(() => isMobilityDone(dateKey));
   const [showMoves, setShowMoves] = useState(false);
@@ -227,10 +245,10 @@ export function MobilityCard({ dateKey }: { dateKey: string }) {
     <section className={`mobility-card ${done ? 'is-done' : ''}`} aria-labelledby={titleId}>
       <header className="mobility-head">
         <div>
-          <span className="home-kicker">Every morning</span>
-          <h2 id={titleId}>Morning mobility</h2>
+          <span className="home-kicker">Every day, before the workout</span>
+          <h2 id={titleId}>Mobility and stretch</h2>
           <p className="mobility-meta">
-            {formatMinutes(mobilityWorkSeconds())}, {MOBILITY_MOVES.length} moves, {MOBILITY_WORK_SEC}s each
+            {formatMinutes(mobilityWorkSeconds())}, {MOBILITY_MOVES.length} moves of {MOBILITY_WORK_SEC}s, {MOBILITY_ROUNDS} times through
           </p>
         </div>
         {done && (
@@ -240,7 +258,7 @@ export function MobilityCard({ dateKey }: { dateKey: string }) {
         )}
       </header>
 
-      <ol className="mobility-strip" aria-label="Morning mobility moves">
+      <ol className="mobility-strip" aria-label="Mobility and stretch moves">
         {MOBILITY_MOVES.map((move, index) => (
           <li key={move.id}>
             <MoveVisual visual={move.visual} name={move.name} playing={false} className="mobility-thumb" />
@@ -272,6 +290,7 @@ export function MobilityCard({ dateKey }: { dateKey: string }) {
                 <span className="home-move-index">{index + 1} · {MOBILITY_WORK_SEC}s</span>
                 <strong>{move.name}</strong>
                 <p>{move.cue}</p>
+                {move.photoNote && <p className="mobility-photo-note">{move.photoNote}</p>}
               </div>
             </li>
           ))}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LEGACY_PROGRAM, LEGACY_SESSION_IDS, PROGRAM, PROGRAM_SESSION_IDS, WEEK_DAYS } from './program';
-import { createGymBackup, DEFAULT_PREFERENCES, normalizeLog, normalizePreferences, normalizeProgram, loadProgram, parseGymBackup, PROGRAM_STORAGE_KEY, STORAGE_KEY, upgradeProgram } from './storage';
+import { LEGACY_PROGRAM, LEGACY_SESSION_IDS, PROGRAM, PROGRAM_SESSION_IDS, RETIRED_WEEKDAY_STRETCH, SESSION_IDS, WEEK_DAYS } from './program';
+import { createGymBackup, DEFAULT_PREFERENCES, normalizeLog, normalizePreferences, normalizeProgram, loadProgram, parseGymBackup, PROGRAM_SCHEMA_VERSION, PROGRAM_STORAGE_KEY, STORAGE_KEY, upgradeProgram } from './storage';
 import type { Exercise, Weekday } from './types';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -16,7 +16,7 @@ function weekdayProgram(): Record<Weekday, Exercise[]> {
 }
 
 describe('program migration', () => {
-  it('upgrades a v20 local plan to v21 without touching logged history', () => {
+  it('upgrades a v20 local plan to the current one without touching logged history', () => {
     const oldProgram = structuredClone(LEGACY_PROGRAM);
     const snapshot = structuredClone(oldProgram['Upper A']);
     const rawLogs = JSON.stringify({ '2026-12-17': { completed: [snapshot[6].id], exerciseSnapshot: snapshot } });
@@ -32,19 +32,49 @@ describe('program migration', () => {
     expect(Object.keys(migrated)).toEqual(PROGRAM_SESSION_IDS);
     expect(migrated['Mon CBAT']).toEqual(PROGRAM['Mon CBAT']);
     expect(stored.get(STORAGE_KEY)).toBe(rawLogs);
-    expect(JSON.parse(stored.get(PROGRAM_STORAGE_KEY)!).version).toBe(21);
+    expect(JSON.parse(stored.get(PROGRAM_STORAGE_KEY)!).version).toBe(PROGRAM_SCHEMA_VERSION);
     expect(loadProgram()).toEqual(migrated);
   });
 
   it('keeps a swapped default through local serialization and backup parsing', () => {
     const program = structuredClone(PROGRAM);
-    const original = program['Thu LBSA'][6];
+    const index = program['Thu LBSA'].findIndex((exercise) => exercise.name === 'DB Romanian Deadlift');
+    const original = program['Thu LBSA'][index];
     const alternative = { ...original, id: 'thu-lbsa-20', name: 'Hip Thrust' };
-    program['Thu LBSA'][6] = alternative;
-    expect(normalizeProgram(JSON.parse(JSON.stringify(program)))['Thu LBSA'][6]).toEqual(alternative);
+    program['Thu LBSA'][index] = alternative;
+    expect(normalizeProgram(JSON.parse(JSON.stringify(program)))['Thu LBSA'][index]).toEqual(alternative);
     const backup = createGymBackup({}, program, DEFAULT_PREFERENCES);
-    expect(parseGymBackup(backup)?.program['Thu LBSA'][6]).toEqual(alternative);
-    expect(upgradeProgram(normalizeProgram(program), 21)['Thu LBSA'][6]).toEqual(alternative);
+    expect(parseGymBackup(backup)?.program['Thu LBSA'][index]).toEqual(alternative);
+    expect(upgradeProgram(normalizeProgram(program), 21)['Thu LBSA'][index]).toEqual(alternative);
+  });
+
+  it('moves a v21 plan to v22 by dropping only the weekday warm-up stretch', () => {
+    const stretchFor = (session: (typeof SESSION_IDS)[number]) => [...RETIRED_WEEKDAY_STRETCH]
+      .filter(([id]) => id.startsWith(session.toLowerCase().replace(' ', '-') + '-'))
+      .map(([id, name]) => ({
+        id, day: session, name, kind: 'stretch' as const, target: { sets: 1, restSeconds: 0 },
+        workoutLabel: 'Stretch', blockOrder: 1,
+      }));
+    const v21 = structuredClone(PROGRAM);
+    for (const session of SESSION_IDS) v21[session] = [...stretchFor(session), ...v21[session]];
+    expect(v21['Mon CBAT'].slice(0, 6).map((exercise) => exercise.name)).toEqual(
+      ['Cat-Cow', 'Bird Dog', 'Hip Flexor Stretch', 'Glute Bridge', "Child's Pose", 'Figure-4 Glute Stretch'],
+    );
+    const rdl = v21['Thu LBSA'].findIndex((exercise) => exercise.name === 'DB Romanian Deadlift');
+    v21['Thu LBSA'][rdl] = { ...v21['Thu LBSA'][rdl], id: 'thu-lbsa-20', name: 'Hip Thrust' };
+    const custom = { ...v21['Mon CBAT'][7], id: 'mon-cbat-custom-1', name: 'Cable Crunch' };
+    v21['Mon CBAT'].push(custom);
+    const renamed = { ...v21['Fri CBAT'][2], name: 'Wall Angels' };
+    v21['Fri CBAT'][2] = renamed;
+
+    const upgraded = upgradeProgram(normalizeProgram(v21), 21);
+    for (const session of SESSION_IDS) {
+      expect(upgraded[session].some((exercise) => exercise.kind === 'stretch' && exercise.id !== renamed.id), session).toBe(false);
+    }
+    expect(upgraded['Thu LBSA'].map((exercise) => exercise.name)).toEqual(['Hip Thrust', 'Cable Row', 'Face Pulls', 'Ab Machine']);
+    expect(upgraded['Mon CBAT'][upgraded['Mon CBAT'].length - 1]).toEqual(custom);
+    expect(upgraded['Tue LBSA']).toEqual(PROGRAM['Tue LBSA']);
+    expect(upgraded['Dec 18 Bridge']).toEqual(v21['Dec 18 Bridge']);
   });
 
   it('accepts a v20 backup and migrates its program while retaining logged sets', () => {

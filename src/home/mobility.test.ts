@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MOBILITY_MOVES,
   MOBILITY_READY_SEC,
+  MOBILITY_ROUNDS,
   MOBILITY_STORAGE_KEY,
   MOBILITY_WORK_SEC,
   buildMobilitySteps,
@@ -25,28 +26,37 @@ function memoryStorage(initial: Record<string, string> = {}): Storage {
   };
 }
 
-describe('morning mobility routine', () => {
-  it('has the ten moves in order, 30 seconds each, for five minutes', () => {
+describe('mobility and stretch routine', () => {
+  it('runs the ten mobility moves, then the six stretches, 30 seconds each, twice through', () => {
     expect(MOBILITY_MOVES.map((move) => move.name)).toEqual([
       'Twists', 'Arm circles', 'Aura farmers', 'Back crackers', "McGregor's",
       'Body waves', 'Side bends', 'Lunge reaches', 'Monk squats', 'Cossack squats',
+      'Hip flexor stretch', 'Cat-cow', 'Bird dog', "Child's pose", 'Glute bridge', 'Figure-4 glute stretch',
     ]);
     expect(MOBILITY_WORK_SEC).toBe(30);
-    expect(mobilityWorkSeconds()).toBe(5 * 60);
+    expect(MOBILITY_ROUNDS).toBe(2);
+    expect(mobilityWorkSeconds()).toBe(16 * 60);
     expect(new Set(MOBILITY_MOVES.map((move) => move.id)).size).toBe(MOBILITY_MOVES.length);
   });
 
-  it('runs a short get-ready and then every move back to back', () => {
+  it('runs a short get-ready and then every move back to back, round after round', () => {
     const steps = buildMobilitySteps();
-    expect(steps[0]).toEqual({ kind: 'ready', seconds: MOBILITY_READY_SEC, moveIndex: 0 });
-    expect(steps.slice(1)).toEqual(MOBILITY_MOVES.map((_, moveIndex) => ({ kind: 'work', seconds: 30, moveIndex })));
+    expect(steps[0]).toEqual({ kind: 'ready', seconds: MOBILITY_READY_SEC, moveIndex: 0, round: 1 });
+    expect(steps.slice(1)).toEqual([1, 2].flatMap((round) =>
+      MOBILITY_MOVES.map((_, moveIndex) => ({ kind: 'work', seconds: 30, moveIndex, round }))));
   });
 
-  it('has a picture for every move, and every picture is in the app', () => {
+  it('calls the switch only on one-sided holds', () => {
+    expect(MOBILITY_MOVES.filter((move) => move.switchHalfway).map((move) => move.name))
+      .toEqual(['Hip flexor stretch', 'Figure-4 glute stretch']);
+  });
+
+  it('shows real people from the exercise library for every move, and every photo is in the app', () => {
     MOBILITY_MOVES.forEach((move) => {
       expect(move.visual.frames.length, move.name).toBeGreaterThanOrEqual(2);
       expect(move.cue.length, move.name).toBeGreaterThan(20);
       move.visual.frames.forEach((frame) => {
+        expect(frame, frame).toMatch(/^exercises\/library\/[\w-]+\/[01]\.jpg$/);
         expect(existsSync(resolve(__dirname, '../../public', frame)), frame).toBe(true);
       });
     });
