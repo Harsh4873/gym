@@ -8,7 +8,7 @@ describe('mobility and stretch card', () => {
   it('shows the routine with every move and a start button', () => {
     const html = renderToStaticMarkup(<MobilityCard dateKey="2026-12-27" />);
     expect(html).toContain('Mobility and stretch');
-    expect(html).toContain('16 min, 16 moves of 30s, 2 times through');
+    expect(html).toContain('13 min, 16 moves, 50s each');
     expect(html).toContain('Start');
     MOBILITY_MOVES.forEach((move) => expect(html).toContain(move.name.replace("'", '&#x27;')));
   });

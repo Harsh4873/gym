@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { PhaseBanner, phaseText } from './playerKit';
+import { CueSteps, PhaseBanner, cueLines, phaseText } from './playerKit';
 
 describe('player phase banner', () => {
   it('says rest and names the next move during rest', () => {
@@ -21,5 +21,15 @@ describe('player phase banner', () => {
     const html = renderToStaticMarkup(<PhaseBanner phase="rest" text={phaseText('rest', { name: 'Push-ups' })} />);
     expect(html).toContain('circuit-phase tone-rest');
     expect(html).toContain('Rest');
+  });
+
+  it('splits a cue into one sentence a line', () => {
+    expect(cueLines('Feet shoulder width, knees soft. Turn side to side. Loosens the spine.'))
+      .toEqual(['Feet shoulder width, knees soft.', 'Turn side to side.', 'Loosens the spine.']);
+    expect(cueLines('Hands on the chair edge, lower until elbows reach 90°, press up.'))
+      .toEqual(['Hands on the chair edge, lower until elbows reach 90°, press up.']);
+    expect(cueLines('Elbow to opposite knee, other leg straight, alternate'))
+      .toEqual(['Elbow to opposite knee, other leg straight, alternate']);
+    expect(renderToStaticMarkup(<CueSteps cue="Sit back. Breathe." />)).toBe('<ul class="circuit-steps"><li>Sit back.</li><li>Breathe.</li></ul>');
   });
 });

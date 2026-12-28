@@ -12,7 +12,7 @@ import {
   markMobilityDone,
   mobilityWorkSeconds,
 } from './mobility';
-import { CountdownRing, PhaseBanner, beep, buzz, createAudio, phaseText, useWakeLock } from './playerKit';
+import { CountdownRing, CueSteps, KeysHint, PhaseBanner, PhotoNote, beep, buzz, createAudio, phaseText, usePlayerKeys, useWakeLock } from './playerKit';
 import type { PlayerPhase } from './playerKit';
 import './home.css';
 
@@ -119,6 +119,11 @@ function MobilityPlayer({
     endsAt.current = Date.now() + remainingMs;
     setConfirmingExit(false);
   };
+  usePlayerKeys(!finished && !confirmingExit, {
+    toggle: () => (paused ? resume() : pause()),
+    next: () => goTo(index + 1),
+    previous: () => goTo(Math.max(0, index - 1)),
+  });
 
   const elapsedMs = steps.slice(0, index).reduce((sum, item) => sum + item.seconds * 1000, 0)
     + (step.seconds * 1000 - remainingMs);
@@ -144,7 +149,7 @@ function MobilityPlayer({
                 <MoveVisual visual={item.visual} name={item.name} playing={false} className="summary-thumb" />
                 <div className="summary-text">
                   <strong>{item.name}</strong>
-                  <span className="circuit-muted">{MOBILITY_ROUNDS} × {MOBILITY_WORK_SEC}s</span>
+                  <span className="circuit-muted">{MOBILITY_ROUNDS > 1 ? `${MOBILITY_ROUNDS} × ` : ''}{MOBILITY_WORK_SEC}s</span>
                 </div>
               </li>
             ))}
@@ -170,7 +175,9 @@ function MobilityPlayer({
         <button type="button" className="circuit-icon" aria-label="End mobility" onClick={openExit}>
           <X aria-hidden="true" />
         </button>
-        <strong>Round {step.round} of {MOBILITY_ROUNDS}, move {step.moveIndex + 1} of {moves.length}</strong>
+        <strong>
+          {MOBILITY_ROUNDS > 1 ? `Round ${step.round} of ${MOBILITY_ROUNDS}, m` : 'M'}ove {step.moveIndex + 1} of {moves.length}
+        </strong>
         <span className="circuit-top-spacer" />
       </header>
 
@@ -178,9 +185,11 @@ function MobilityPlayer({
 
       <div className="circuit-stage">
         <MoveVisual key={move.id} visual={move.visual} name={move.name} playing={!paused} className="circuit-visual" />
-        <h2 className="circuit-move">{move.name}</h2>
-        <p className="circuit-cue">{move.cue}</p>
-        {move.photoNote && <p className="circuit-cue circuit-photo-note">{move.photoNote}</p>}
+        <div className="circuit-text">
+          <h2 className="circuit-move">{move.name}</h2>
+          <CueSteps cue={move.cue} />
+          {move.photoNote && <PhotoNote note={move.photoNote} />}
+        </div>
       </div>
 
       <div className="circuit-bottom">
@@ -206,6 +215,7 @@ function MobilityPlayer({
             <SkipForward aria-hidden="true" />
           </button>
         </div>
+        <KeysHint />
       </div>
 
       {confirmingExit && (
@@ -260,7 +270,8 @@ export function MobilityCard({ dateKey }: { dateKey: string }) {
           <span className="home-kicker">Every day, before the workout</span>
           <h2 id={titleId}>Mobility and stretch</h2>
           <p className="mobility-meta">
-            {formatMinutes(mobilityWorkSeconds())}, {MOBILITY_MOVES.length} moves of {MOBILITY_WORK_SEC}s, {MOBILITY_ROUNDS} times through
+            {formatMinutes(mobilityWorkSeconds())}, {MOBILITY_MOVES.length} moves, {MOBILITY_WORK_SEC}s each
+            {MOBILITY_ROUNDS > 1 ? `, ${MOBILITY_ROUNDS} times through` : ''}
           </p>
         </div>
         {done && (

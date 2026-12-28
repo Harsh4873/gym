@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Minus, Pause, Play, Plus, SkipForward, X } from 'lucide-react';
 import { MoveVisual } from './MoveVisual';
 import { MobilityCard } from './MobilityRoutine';
-import { CountdownRing, PhaseBanner, beep, buzz, createAudio, phaseText, useWakeLock } from './playerKit';
+import { CountdownRing, CueSteps, KeysHint, PhaseBanner, PhotoNote, beep, buzz, createAudio, phaseText, usePlayerKeys, useWakeLock } from './playerKit';
 import type { PlayerPhase } from './playerKit';
 import {
   HOME_PLAN,
@@ -163,6 +163,11 @@ function CircuitPlayer({
     endsAt.current = Date.now() + remainingMs;
     setConfirmingExit(false);
   };
+  usePlayerKeys(!finished && !confirmingExit, {
+    toggle: () => (paused ? resume() : pause()),
+    next: () => goTo(index + 1),
+    previous: () => goTo(Math.max(0, index - 1)),
+  });
 
   const setRep = (moveId: string, round: number, value: number | null) => {
     setReps((current) => {
@@ -262,9 +267,11 @@ function CircuitPlayer({
 
       <div className="circuit-stage">
         <MoveVisual key={move.id} visual={move.visual} name={move.name} playing={!paused} className="circuit-visual" />
-        <h2 className="circuit-move">{move.name}</h2>
-        <p className="circuit-cue">{move.cue}</p>
-        {move.photoNote && <p className="circuit-cue circuit-photo-note">{move.photoNote}</p>}
+        <div className="circuit-text">
+          <h2 className="circuit-move">{move.name}</h2>
+          <CueSteps cue={move.cue} />
+          {move.photoNote && <PhotoNote note={move.photoNote} />}
+        </div>
       </div>
 
       <div className="circuit-bottom">
@@ -300,6 +307,7 @@ function CircuitPlayer({
             <SkipForward aria-hidden="true" />
           </button>
         </div>
+        <KeysHint />
       </div>
 
       {confirmingExit && (

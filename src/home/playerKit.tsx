@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { Camera } from 'lucide-react';
 
 /** Sound, vibration, screen wake and the countdown ring shared by the guided players. */
 
@@ -115,5 +116,62 @@ export function PhaseBanner({ phase, text, alert = false }: { phase: PlayerPhase
       <strong>{text.title}</strong>
       <span>{text.detail}</span>
     </div>
+  );
+}
+
+/** A move's cue, one sentence to a line, so it can be read at a glance mid-move. */
+export function cueLines(cue: string): string[] {
+  const lines = cue.match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) ?? [cue];
+  return lines.map((line) => line.trim()).filter(Boolean);
+}
+
+export function CueSteps({ cue }: { cue: string }) {
+  return (
+    <ul className="circuit-steps">
+      {cueLines(cue).map((line) => <li key={line}>{line}</li>)}
+    </ul>
+  );
+}
+
+export function PhotoNote({ note }: { note: string }) {
+  return (
+    <p className="circuit-photo-note">
+      <Camera aria-hidden="true" />
+      <span>{note}</span>
+    </p>
+  );
+}
+
+/** Space pauses or resumes, and the arrow keys step back and forward, for using a player on a laptop. */
+export function usePlayerKeys(active: boolean, handlers: { toggle: () => void; next: () => void; previous: () => void }) {
+  const latest = useRef(handlers);
+  latest.current = handlers;
+  useEffect(() => {
+    if (!active) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (event.key === ' ' || event.key === 'Spacebar') {
+        event.preventDefault();
+        if (!event.repeat) latest.current.toggle();
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        latest.current.next();
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        latest.current.previous();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
+}
+
+export function KeysHint() {
+  return (
+    <p className="circuit-keys" aria-hidden="true">
+      <kbd>Space</kbd> pause or resume, <kbd>←</kbd> <kbd>→</kbd> previous or next move
+    </p>
   );
 }

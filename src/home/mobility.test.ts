@@ -27,23 +27,23 @@ function memoryStorage(initial: Record<string, string> = {}): Storage {
 }
 
 describe('mobility and stretch routine', () => {
-  it('runs the ten mobility moves, then the six stretches, 30 seconds each, twice through', () => {
+  it('runs the ten mobility moves, then the six stretches, 50 seconds each, once through', () => {
     expect(MOBILITY_MOVES.map((move) => move.name)).toEqual([
       'Twists', 'Arm circles', 'Aura farmers', 'Back crackers', "McGregor's",
       'Body waves', 'Side bends', 'Lunge reaches', 'Monk squats', 'Cossack squats',
       'Hip flexor stretch', 'Cat-cow', 'Bird dog', "Child's pose", 'Glute bridge', 'Figure-4 glute stretch',
     ]);
-    expect(MOBILITY_WORK_SEC).toBe(30);
-    expect(MOBILITY_ROUNDS).toBe(2);
-    expect(mobilityWorkSeconds()).toBe(16 * 60);
+    expect(MOBILITY_WORK_SEC).toBe(50);
+    expect(MOBILITY_ROUNDS).toBe(1);
+    expect(mobilityWorkSeconds()).toBe(16 * 50);
     expect(new Set(MOBILITY_MOVES.map((move) => move.id)).size).toBe(MOBILITY_MOVES.length);
   });
 
-  it('runs a short get-ready and then every move back to back, round after round', () => {
+  it('runs a short get-ready and then every move back to back', () => {
     const steps = buildMobilitySteps();
     expect(steps[0]).toEqual({ kind: 'ready', seconds: MOBILITY_READY_SEC, moveIndex: 0, round: 1 });
-    expect(steps.slice(1)).toEqual([1, 2].flatMap((round) =>
-      MOBILITY_MOVES.map((_, moveIndex) => ({ kind: 'work', seconds: 30, moveIndex, round }))));
+    expect(steps.slice(1)).toEqual(MOBILITY_MOVES.map((_, moveIndex) => ({ kind: 'work', seconds: 50, moveIndex, round: 1 })));
+    expect(buildMobilitySteps(MOBILITY_MOVES, 2)).toHaveLength(1 + 2 * MOBILITY_MOVES.length);
   });
 
   it('calls the switch only on one-sided holds', () => {

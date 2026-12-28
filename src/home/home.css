@@ -424,13 +424,15 @@
   height: 22px;
 }
 
+/* The photo stays in one place from move to move, and the words grow downward under it. */
 .circuit-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px;
   min-height: 0;
+  overflow-y: auto;
   text-align: center;
 }
 
@@ -472,7 +474,7 @@
 }
 
 .circuit-visual {
-  width: min(100%, 520px, 52dvh * 4 / 3);
+  width: min(100%, 520px, max(220px, (100dvh - 500px) * 4 / 3));
   aspect-ratio: 4 / 3;
   flex: 0 1 auto;
   border: 2px solid color-mix(in srgb, var(--tone) 55%, transparent);
@@ -493,6 +495,64 @@
   color: var(--color-text-secondary);
   font-size: 15px;
   line-height: 1.4;
+}
+
+.circuit-text {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  width: 100%;
+  max-width: 520px;
+}
+
+/* The cue, one sentence to a line, big enough to read from the floor. */
+.circuit-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-primary);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.circuit-photo-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 2px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text-secondary);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.circuit-photo-note svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: #e8bf65;
+}
+
+.circuit-keys {
+  display: none;
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: 13px;
+}
+
+.circuit-keys kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  font: 700 12px/1.4 var(--font-mono);
 }
 
 .circuit-bottom {
@@ -765,8 +825,8 @@
 }
 
 @media (max-height: 700px) {
-  .circuit-cue {
-    display: none;
+  .circuit-steps {
+    font-size: 15px;
   }
 
   .circuit-ring {
@@ -776,6 +836,105 @@
 
   .circuit-ring-seconds {
     font-size: 36px;
+  }
+}
+
+/* On a laptop or desktop the player fills the screen: a big photo on the left, the words on the right. */
+@media (min-width: 900px) {
+  .circuit-player {
+    padding-right: 32px;
+    padding-left: 32px;
+  }
+
+  .circuit-progress,
+  .circuit-phase {
+    margin-right: -32px;
+    margin-left: -32px;
+  }
+
+  .circuit-phase {
+    padding: 16px 32px;
+  }
+
+  .circuit-phase strong {
+    font-size: 48px;
+  }
+
+  .circuit-phase span {
+    font-size: 20px;
+  }
+
+  .circuit-top strong {
+    font-size: 16px;
+  }
+
+  .circuit-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+    align-content: center;
+    align-items: center;
+    gap: 48px;
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+    text-align: left;
+  }
+
+  .circuit-visual {
+    justify-self: end;
+    width: min(100%, (100dvh - 360px) * 4 / 3);
+    border-width: 3px;
+  }
+
+  .circuit-text {
+    justify-items: start;
+    max-width: 600px;
+    gap: 14px;
+  }
+
+  .circuit-move {
+    margin: 0;
+    font-size: clamp(40px, 3.6vw, 64px);
+  }
+
+  .circuit-steps {
+    gap: 12px;
+    font-size: clamp(19px, 1.5vw, 24px);
+  }
+
+  .circuit-steps li {
+    position: relative;
+    padding-left: 22px;
+  }
+
+  .circuit-steps li::before {
+    content: '';
+    position: absolute;
+    top: 0.6em;
+    left: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--tone);
+  }
+
+  .circuit-photo-note {
+    font-size: 16px;
+  }
+
+  .circuit-ring {
+    width: 150px;
+    height: 150px;
+  }
+
+  .circuit-ring-seconds {
+    font-size: 52px;
+  }
+}
+
+@media (min-width: 900px) and (hover: hover) {
+  .circuit-keys {
+    display: block;
   }
 }
 
