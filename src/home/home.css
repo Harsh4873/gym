@@ -1135,3 +1135,68 @@
   color: var(--color-text-tertiary);
   font-size: 12px;
 }
+
+.home-grid,
+.home-rail,
+.home-main {
+  display: contents;
+}
+
+@media (min-width: 981px) {
+  .home-view {
+    width: 100%;
+    gap: var(--space-5);
+  }
+
+  .home-grid {
+    display: grid;
+    grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-6);
+  }
+
+  .home-grid:has(.home-main:empty) {
+    grid-template-columns: minmax(0, 760px);
+    justify-content: center;
+  }
+
+  .home-rail {
+    display: grid;
+    gap: var(--space-4);
+    position: sticky;
+    top: 96px;
+  }
+
+  .home-main {
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+
+  .home-section-title {
+    margin: 0;
+  }
+
+  .home-view .mobility-strip,
+  .classic-mobility .mobility-strip {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    margin: 0;
+    padding: 0 0 4px;
+    overflow: visible;
+  }
+
+  .mobility-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+}
+
+@media (min-width: 1120px) {
+  .home-moves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+}

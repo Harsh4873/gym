@@ -52,88 +52,96 @@ export function Diary(props: DiaryProps) {
 
   return (
     <div className="dy">
-      <header className="dy-head">
-        <h1>{formatDay(diary.selectedDate, diary.todayKey)}</h1>
-        <span>{sessionDisplayLabel(diary.session)}</span>
-      </header>
-      <WeekStrip diary={diary} />
+      <div className="dy-top">
+        <header className="dy-head">
+          <h1>{formatDay(diary.selectedDate, diary.todayKey)}</h1>
+          <span>{sessionDisplayLabel(diary.session)}</span>
+        </header>
+        <WeekStrip diary={diary} />
+      </div>
 
-      {diary.log.daySkipped ? (
-        <section className="dy-card dy-restday">
-          <Moon aria-hidden="true" />
-          <div>
-            <strong>Day skipped</strong>
-            <span>Nothing to log for this day.</span>
-          </div>
-          <button type="button" onClick={() => diary.setRestDay(false)}>Undo</button>
-        </section>
-      ) : (
-        <Summary diary={diary} />
-      )}
+      <div className="dy-grid">
+        <div className="dy-rail">
+          {diary.log.daySkipped ? (
+            <section className="dy-card dy-restday">
+              <Moon aria-hidden="true" />
+              <div>
+                <strong>Day skipped</strong>
+                <span>Nothing to log for this day.</span>
+              </div>
+              <button type="button" onClick={() => diary.setRestDay(false)}>Undo</button>
+            </section>
+          ) : (
+            <Summary diary={diary} />
+          )}
 
-      <BodyWeightCard diary={diary} />
+          <BodyWeightCard diary={diary} />
 
-      <MobilityCard dateKey={diary.selectedDate} />
+          <MobilityCard dateKey={diary.selectedDate} />
+        </div>
 
-      {!diary.log.daySkipped && diary.sections.map((section) => {
-        const done = section.items.reduce((total, item) => total + (item.skipped ? 0 : item.filledCount), 0);
-        const planned = section.items.reduce((total, item) => total + (item.skipped ? 0 : item.sets.length), 0);
-        const next = section.items.find((item) => !item.skipped && item.filledCount < item.sets.length);
-        return (
-          <section key={section.key} className="dy-card dy-meal">
-            <header>
-              <h2>{section.label}</h2>
-              <span>{done}/{planned}</span>
-            </header>
-            <ul>
-              {section.items.map((item) => (
-                <DiaryRow key={item.exercise.id} item={item} onOpen={() => setOpenId(item.exercise.id)} onSwap={(alternative) => props.onSwap(diary.selectedDate, item.exercise, alternative)} />
-              ))}
-            </ul>
-            <footer>
-              <button type="button" disabled={!next} onClick={() => next && setOpenId(next.exercise.id)}>
-                {next ? `Log ${next.exercise.name}` : 'All logged'}
+        <div className="dy-main">
+          {!diary.log.daySkipped && diary.sections.map((section) => {
+            const done = section.items.reduce((total, item) => total + (item.skipped ? 0 : item.filledCount), 0);
+            const planned = section.items.reduce((total, item) => total + (item.skipped ? 0 : item.sets.length), 0);
+            const next = section.items.find((item) => !item.skipped && item.filledCount < item.sets.length);
+            return (
+              <section key={section.key} className="dy-card dy-meal">
+                <header>
+                  <h2>{section.label}</h2>
+                  <span>{done}/{planned}</span>
+                </header>
+                <ul>
+                  {section.items.map((item) => (
+                    <DiaryRow key={item.exercise.id} item={item} onOpen={() => setOpenId(item.exercise.id)} onSwap={(alternative) => props.onSwap(diary.selectedDate, item.exercise, alternative)} />
+                  ))}
+                </ul>
+                <footer>
+                  <button type="button" disabled={!next} onClick={() => next && setOpenId(next.exercise.id)}>
+                    {next ? `Log ${next.exercise.name}` : 'All logged'}
+                  </button>
+                </footer>
+              </section>
+            );
+          })}
+
+          {!diary.log.daySkipped && diary.items.length === 0 && (
+            <section className="dy-card dy-empty">{diary.session === 'Rest / Walk / Badminton' ? 'Rest day. Nothing to log.' : 'Nothing is planned for this day.'}</section>
+          )}
+
+          <NotesCard key={diary.selectedDate} diary={diary} />
+
+          {!diary.log.daySkipped && (diary.log.finishedAt ? (
+            <section className="dy-card dy-complete">
+              <Check aria-hidden="true" />
+              <div>
+                <strong>Workout complete</strong>
+                <span>
+                  {diary.stats.done} sets, {diary.stats.volume.toLocaleString()} lb moved
+                  {diary.durationSeconds > 0 ? `, ${Math.round(diary.durationSeconds / 60)} min` : ''}
+                </span>
+              </div>
+              <button type="button" onClick={diary.reopen}>Reopen</button>
+            </section>
+          ) : (
+            <button type="button" className="dy-complete-button" disabled={diary.stats.done === 0} onClick={diary.finish}>
+              Finish workout
+            </button>
+          ))}
+
+          <div className="dy-day-actions">
+            {!diary.log.daySkipped && (
+              <button type="button" onClick={() => diary.setRestDay(true)}>
+                <Moon aria-hidden="true" /> Skip this day
               </button>
-            </footer>
-          </section>
-        );
-      })}
-
-      {!diary.log.daySkipped && diary.items.length === 0 && (
-        <section className="dy-card dy-empty">{diary.session === 'Rest / Walk / Badminton' ? 'Rest day. Nothing to log.' : 'Nothing is planned for this day.'}</section>
-      )}
-
-      <NotesCard key={diary.selectedDate} diary={diary} />
-
-      {!diary.log.daySkipped && (diary.log.finishedAt ? (
-        <section className="dy-card dy-complete">
-          <Check aria-hidden="true" />
-          <div>
-            <strong>Workout complete</strong>
-            <span>
-              {diary.stats.done} sets, {diary.stats.volume.toLocaleString()} lb moved
-              {diary.durationSeconds > 0 ? `, ${Math.round(diary.durationSeconds / 60)} min` : ''}
-            </span>
+            )}
+            {props.logs[diary.selectedDate] && (
+              <button type="button" className="danger" onClick={() => props.clearLog(diary.selectedDate)}>
+                <Trash2 aria-hidden="true" /> Clear this day
+              </button>
+            )}
           </div>
-          <button type="button" onClick={diary.reopen}>Reopen</button>
-        </section>
-      ) : (
-        <button type="button" className="dy-complete-button" disabled={diary.stats.done === 0} onClick={diary.finish}>
-          Finish workout
-        </button>
-      ))}
-
-      <div className="dy-day-actions">
-        {!diary.log.daySkipped && (
-          <button type="button" onClick={() => diary.setRestDay(true)}>
-            <Moon aria-hidden="true" /> Skip this day
-          </button>
-        )}
-        {props.logs[diary.selectedDate] && (
-          <button type="button" className="danger" onClick={() => props.clearLog(diary.selectedDate)}>
-            <Trash2 aria-hidden="true" /> Clear this day
-          </button>
-        )}
+        </div>
       </div>
 
       {!openItem && (diary.rest || nextUp) && (

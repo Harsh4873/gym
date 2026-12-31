@@ -5676,6 +5676,41 @@ label {
 .settings-owner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--color-text-tertiary); font-size: 14px; }
 .settings-owner p { margin: 0; }
 .exercise-refinements { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; align-items: end; }
+
+@media (min-width: 981px) {
+  .logbook-layout {
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    gap: var(--space-5);
+  }
+
+  .logbook-head {
+    max-width: 760px;
+  }
+}
+
+@media (min-width: 1040px) {
+  .block-board:not(.editing) {
+    grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+
+  .block-board:not(.editing) > .board-block:not(.block-exercises) {
+    grid-column: 1;
+  }
+
+  .block-board:not(.editing) > .board-block.block-exercises {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --content: min(100% - 56px, 1360px);
+  }
+}
 .exercise-refinements label { min-width: 0; }
 .exercise-refinements select { width: 100%; }
 .exercise-refinements .exercise-beginner-toggle { grid-column: 1 / 2; align-self: center; }

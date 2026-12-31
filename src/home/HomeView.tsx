@@ -368,107 +368,113 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
     <section className="home-view" aria-labelledby="home-title">
       <MobilityCard dateKey={todayKey} />
 
-      <h2 className="home-section-title">Home workout</h2>
+      <div className="home-grid">
+        <div className="home-rail">
+          <h2 className="home-section-title">Home workout</h2>
 
-      <div className="home-days" role="tablist" aria-label="Home days">
-        {HOME_PLAN.map((item) => (
-          <button
-            key={item.short}
-            type="button"
-            role="tab"
-            aria-selected={item.weekday === dayIndex}
-            className={`home-day-chip ${item.weekday === dayIndex ? 'active' : ''} ${item.weekday === todayIndex ? 'today' : ''}`}
-            onClick={() => setDayIndex(item.weekday)}
-          >
-            {item.short}
-          </button>
-        ))}
-      </div>
-
-      <div className="home-hero">
-        <div className="home-hero-nav">
-          <button type="button" className="home-icon" aria-label="Previous day" onClick={() => setDayIndex((dayIndex + 6) % 7)}>
-            <ChevronLeft aria-hidden="true" />
-          </button>
-          <div className="home-hero-text">
-            <span className="home-kicker">
-              {WEEKDAY_NAMES[dayIndex]}{dayIndex === todayIndex ? ', today' : ''}
-            </span>
-            <h1 id="home-title">{day.title}</h1>
-          </div>
-          <button type="button" className="home-icon" aria-label="Next day" onClick={() => setDayIndex((dayIndex + 1) % 7)}>
-            <ChevronRight aria-hidden="true" />
-          </button>
-        </div>
-        {isRestDay ? null : (
-          <p className="home-meta">
-            {formatMinutes(seconds)}, {day.moves.length} moves{day.rounds > 1 ? `, ${day.rounds} rounds` : ''}, {day.workSec}s on and {day.restSec}s rest
-          </p>
-        )}
-        {showRoundPicker && (
-          <div className="home-rounds">
-            <span className="home-kicker" id="home-rounds-label">Rounds</span>
-            <div className="home-rounds-switch" role="group" aria-labelledby="home-rounds-label">
-              {HOME_ROUND_CHOICES.map((count) => (
-                <button
-                  key={count}
-                  type="button"
-                  aria-label={`${count} rounds`}
-                  aria-pressed={rounds === count}
-                  onClick={() => chooseRounds(count)}
-                >
-                  {count}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {!isRestDay && (
-          <button type="button" className="home-start" onClick={start}>
-            <Play aria-hidden="true" /> Start
-          </button>
-        )}
-        <p className="home-note">
-          {day.note ?? `Same muscles as the gym plan for ${WEEKDAY_NAMES[day.weekday]}, so do whichever suits you.`}
-        </p>
-      </div>
-
-      {!isRestDay && <ol className="home-moves">
-        {day.moves.map((item, index) => {
-          const last = lastRepsFor(log, item.id);
-          return (
-            <li key={item.id} className="home-move">
-              <MoveVisual visual={item.visual} name={item.name} className="home-move-visual" />
-              <div className="home-move-text">
-                <span className="home-move-index">{index + 1}</span>
-                <strong>{item.name}</strong>
-                <p>{item.cue}</p>
-                {item.photoNote && <p className="mobility-photo-note">{item.photoNote}</p>}
-                {!item.hold && last && (
-                  <span className="home-move-last">Last: {last.map((value) => value ?? '–').join(', ')}</span>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ol>}
-
-      {recent.length > 0 && (
-        <div className="home-recent">
-          <h2>Recent at home</h2>
-          <ul>
-            {recent.map((entry) => (
-              <li key={entry.id}>
-                <span>{HOME_PLAN[entry.weekday]?.short ?? ''} {entry.dateKey.slice(5).replace('-', '/')}</span>
-                <span>{entry.title}</span>
-                <strong>
-                  {Object.values(entry.reps).reduce((sum, values) => sum + totalReps(values), 0)} reps{entry.completed ? '' : ', stopped early'}
-                </strong>
-              </li>
+          <div className="home-days" role="tablist" aria-label="Home days">
+            {HOME_PLAN.map((item) => (
+              <button
+                key={item.short}
+                type="button"
+                role="tab"
+                aria-selected={item.weekday === dayIndex}
+                className={`home-day-chip ${item.weekday === dayIndex ? 'active' : ''} ${item.weekday === todayIndex ? 'today' : ''}`}
+                onClick={() => setDayIndex(item.weekday)}
+              >
+                {item.short}
+              </button>
             ))}
-          </ul>
+          </div>
+
+          <div className="home-hero">
+            <div className="home-hero-nav">
+              <button type="button" className="home-icon" aria-label="Previous day" onClick={() => setDayIndex((dayIndex + 6) % 7)}>
+                <ChevronLeft aria-hidden="true" />
+              </button>
+              <div className="home-hero-text">
+                <span className="home-kicker">
+                  {WEEKDAY_NAMES[dayIndex]}{dayIndex === todayIndex ? ', today' : ''}
+                </span>
+                <h1 id="home-title">{day.title}</h1>
+              </div>
+              <button type="button" className="home-icon" aria-label="Next day" onClick={() => setDayIndex((dayIndex + 1) % 7)}>
+                <ChevronRight aria-hidden="true" />
+              </button>
+            </div>
+            {isRestDay ? null : (
+              <p className="home-meta">
+                {formatMinutes(seconds)}, {day.moves.length} moves{day.rounds > 1 ? `, ${day.rounds} rounds` : ''}, {day.workSec}s on and {day.restSec}s rest
+              </p>
+            )}
+            {showRoundPicker && (
+              <div className="home-rounds">
+                <span className="home-kicker" id="home-rounds-label">Rounds</span>
+                <div className="home-rounds-switch" role="group" aria-labelledby="home-rounds-label">
+                  {HOME_ROUND_CHOICES.map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      aria-label={`${count} rounds`}
+                      aria-pressed={rounds === count}
+                      onClick={() => chooseRounds(count)}
+                    >
+                      {count}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {!isRestDay && (
+              <button type="button" className="home-start" onClick={start}>
+                <Play aria-hidden="true" /> Start
+              </button>
+            )}
+            <p className="home-note">
+              {day.note ?? `Same muscles as the gym plan for ${WEEKDAY_NAMES[day.weekday]}, so do whichever suits you.`}
+            </p>
+          </div>
         </div>
-      )}
+
+        <div className="home-main">
+          {!isRestDay && <ol className="home-moves">
+            {day.moves.map((item, index) => {
+              const last = lastRepsFor(log, item.id);
+              return (
+                <li key={item.id} className="home-move">
+                  <MoveVisual visual={item.visual} name={item.name} className="home-move-visual" />
+                  <div className="home-move-text">
+                    <span className="home-move-index">{index + 1}</span>
+                    <strong>{item.name}</strong>
+                    <p>{item.cue}</p>
+                    {item.photoNote && <p className="mobility-photo-note">{item.photoNote}</p>}
+                    {!item.hold && last && (
+                      <span className="home-move-last">Last: {last.map((value) => value ?? '–').join(', ')}</span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>}
+
+          {recent.length > 0 && (
+            <div className="home-recent">
+              <h2>Recent at home</h2>
+              <ul>
+                {recent.map((entry) => (
+                  <li key={entry.id}>
+                    <span>{HOME_PLAN[entry.weekday]?.short ?? ''} {entry.dateKey.slice(5).replace('-', '/')}</span>
+                    <span>{entry.title}</span>
+                    <strong>
+                      {Object.values(entry.reps).reduce((sum, values) => sum + totalReps(values), 0)} reps{entry.completed ? '' : ', stopped early'}
+                    </strong>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
 
       {playing && !isRestDay && (
         <CircuitPlayer
