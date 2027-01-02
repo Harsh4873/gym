@@ -5242,6 +5242,11 @@ button.heat-cell:not(:disabled):hover {
   align-items: end;
   height: 100%;
   min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
 }
 
 .load-bar > span {
@@ -5728,3 +5733,16 @@ label {
 .exercise-guide-images.loop img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
 .exercise-loop-toggle { position: absolute; left: 12px; bottom: 12px; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-full); background: rgba(16, 19, 17, 0.85); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .exercise-photo-note { margin: 0; color: var(--color-text-secondary); font-size: 14px; }
+
+/* Working sets by muscle breakdown on Progress */
+.muscle-head { justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.muscle-title { display: inline-flex; align-items: center; gap: 8px; }
+.muscle-range { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--surface-2); }
+.muscle-range button { min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px; color: var(--color-text-tertiary); background: transparent; font: 700 12px/1 var(--font-sans); cursor: pointer; }
+.muscle-range button[aria-pressed="true"] { color: var(--color-text-primary); background: var(--color-surface); box-shadow: var(--shadow-sm); }
+.muscle-bars { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.muscle-bars li { display: grid; grid-template-columns: 82px minmax(0, 1fr) 32px; align-items: center; gap: 10px; font-size: 13px; }
+.muscle-bars span { color: var(--color-text-secondary); font-weight: 600; }
+.muscle-bars b { color: var(--color-text-primary); text-align: right; font-variant-numeric: tabular-nums; }
+.muscle-track { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.muscle-track i { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); transition: width var(--duration-base) var(--ease-standard); }

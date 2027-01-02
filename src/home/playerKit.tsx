@@ -19,22 +19,35 @@ export function createAudio(): AudioContext | null {
   }
 }
 
-export function beep(context: AudioContext | null, frequency: number, durationMs: number, volume = 0.18) {
-  if (!context) return;
+export function beep(context: AudioContext | null, frequency: number, durationMs: number, volume = 0.18, delaySec = 0) {
+  if (!context || context.state === 'closed') return;
   try {
+    if (context.state === 'suspended') {
+      void context.resume().catch(() => undefined);
+    }
     const oscillator = context.createOscillator();
     const gain = context.createGain();
-    const now = context.currentTime;
+    const start = context.currentTime + Math.max(0, delaySec);
+    const duration = Math.max(0.02, durationMs / 1000);
     oscillator.type = 'sine';
     oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationMs / 1000);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
     oscillator.connect(gain).connect(context.destination);
-    oscillator.start(now);
-    oscillator.stop(now + durationMs / 1000 + 0.02);
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.02);
   } catch {
     // Sound is a nice-to-have.
+  }
+}
+
+export function closeAudio(context: AudioContext | null) {
+  if (!context || context.state === 'closed') return;
+  try {
+    void context.close().catch(() => undefined);
+  } catch {
+    // Closing audio is best-effort.
   }
 }
 
@@ -49,16 +62,34 @@ export function buzz(pattern: number | number[]) {
 export function useWakeLock(active: boolean) {
   useEffect(() => {
     if (!active) return undefined;
-    type Sentinel = { release: () => Promise<void> };
+    type Sentinel = {
+      released?: boolean;
+      release: () => Promise<void>;
+      addEventListener?: (type: 'release', listener: () => void) => void;
+      removeEventListener?: (type: 'release', listener: () => void) => void;
+    };
     const wakeLock = (navigator as unknown as { wakeLock?: { request: (type: 'screen') => Promise<Sentinel> } }).wakeLock;
     if (!wakeLock) return undefined;
     let sentinel: Sentinel | null = null;
+    let requesting = false;
     let cancelled = false;
+    const onRelease = () => {
+      sentinel = null;
+    };
     const request = () => {
+      if (cancelled || requesting || (sentinel && !sentinel.released)) return;
+      requesting = true;
       wakeLock.request('screen').then((lock) => {
-        if (cancelled) void lock.release();
-        else sentinel = lock;
-      }).catch(() => undefined);
+        requesting = false;
+        if (cancelled) {
+          void lock.release().catch(() => undefined);
+          return;
+        }
+        sentinel = lock;
+        lock.addEventListener?.('release', onRelease);
+      }).catch(() => {
+        requesting = false;
+      });
     };
     const onVisible = () => {
       if (document.visibilityState === 'visible') request();
@@ -68,7 +99,12 @@ export function useWakeLock(active: boolean) {
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVisible);
-      void sentinel?.release().catch(() => undefined);
+      const held = sentinel;
+      sentinel = null;
+      if (held) {
+        held.removeEventListener?.('release', onRelease);
+        void held.release().catch(() => undefined);
+      }
     };
   }, [active]);
 }
@@ -142,8 +178,11 @@ export function PhotoNote({ note }: { note: string }) {
   );
 }
 
-/** Space pauses or resumes, and the arrow keys step back and forward, for using a player on a laptop. */
-export function usePlayerKeys(active: boolean, handlers: { toggle: () => void; next: () => void; previous: () => void }) {
+/** Space pauses or resumes, arrow keys step back and forward, and Escape can back out. */
+export function usePlayerKeys(
+  active: boolean,
+  handlers: { toggle: () => void; next: () => void; previous: () => void; onEscape?: () => void },
+) {
   const latest = useRef(handlers);
   latest.current = handlers;
   useEffect(() => {
@@ -161,6 +200,9 @@ export function usePlayerKeys(active: boolean, handlers: { toggle: () => void; n
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
         latest.current.previous();
+      } else if (event.key === 'Escape' && latest.current.onEscape) {
+        event.preventDefault();
+        latest.current.onEscape();
       }
     };
     window.addEventListener('keydown', onKey);

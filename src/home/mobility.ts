@@ -1,3 +1,4 @@
+import { daysBetweenDateKeys } from '../program';
 import { libraryFrame as library, libraryPhoto } from './homePlan';
 import type { HomeMove, MoveVisual } from './homePlan';
 
@@ -208,4 +209,45 @@ export function markMobilityDone(
     // Private mode or a full quota: the check mark still shows for this visit.
   }
   return next;
+}
+
+function shiftKey(dateKey: string, deltaDays: number): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + deltaDays));
+  const y = next.getUTCFullYear();
+  const m = String(next.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(next.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Consecutive days with mobility done ending on `todayKey` (today does not break it until the day ends). */
+export function mobilityStreak(days: readonly string[], todayKey: string): number {
+  const set = new Set(days);
+  let cursor = set.has(todayKey) ? todayKey : shiftKey(todayKey, -1);
+  let streak = 0;
+  while (set.has(cursor)) {
+    streak += 1;
+    cursor = shiftKey(cursor, -1);
+  }
+  return streak;
+}
+
+export interface MobilityWeekDot {
+  dateKey: string;
+  label: string;
+  done: boolean;
+  isSelected: boolean;
+}
+
+const WEEK_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
+
+/** Monday-to-Sunday completion dots for the week containing `dateKey`. */
+export function mobilityWeekDots(days: readonly string[], dateKey: string): MobilityWeekDot[] {
+  const set = new Set(days);
+  const weekday = ((daysBetweenDateKeys('2026-12-14', dateKey) % 7) + 7) % 7;
+  const monday = shiftKey(dateKey, -weekday);
+  return WEEK_LABELS.map((label, offset) => {
+    const key = shiftKey(monday, offset);
+    return { dateKey: key, label, done: set.has(key), isSelected: key === dateKey };
+  });
 }

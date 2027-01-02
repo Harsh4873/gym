@@ -1100,3 +1100,346 @@ body.dy-locked {
     grid-column: 1 / -1;
   }
 }
+
+/* Badges, PR pill, error text */
+.dy-row-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dy-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  color: var(--dy-muted);
+  background: var(--dy-card-2);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.dy-chip svg {
+  width: 12px;
+  height: 12px;
+}
+
+.dy-chip.pr {
+  color: var(--dy-good);
+  background: var(--dy-good-soft);
+}
+
+.dy-error {
+  color: var(--color-danger);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Rest sound toggle and completion banner */
+.dy-sound {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  padding: 0;
+}
+
+.dy-sound svg {
+  width: 17px;
+  height: 17px;
+}
+
+.dy-rest-done {
+  border-color: color-mix(in srgb, var(--dy-good) 45%, transparent);
+  color: var(--dy-good);
+  background: var(--dy-good-soft);
+}
+
+.dy-rest-done span {
+  color: var(--dy-text);
+}
+
+.dy-rest-done button {
+  color: var(--dy-good);
+  background: var(--dy-card);
+}
+
+/* Log sheet tool toggles: Plates and History */
+.dy-tool-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dy-tool-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--dy-line);
+  border-radius: 99px;
+  color: var(--dy-muted);
+  background: var(--dy-card-2);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.dy-tool-toggle svg {
+  width: 15px;
+  height: 15px;
+}
+
+.dy-tool-toggle.on {
+  border-color: var(--dy-accent);
+  color: var(--dy-accent);
+  background: var(--dy-accent-soft);
+}
+
+/* Plate calculator */
+.dy-plates {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--dy-line);
+  border-radius: 12px;
+  background: var(--dy-card-2);
+}
+
+.dy-plates-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.dy-bar-switch {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.dy-bar-switch button {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--dy-line);
+  border-radius: 99px;
+  color: var(--dy-muted);
+  background: var(--dy-card);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.dy-bar-switch button[aria-pressed="true"] {
+  border-color: var(--dy-accent);
+  color: var(--dy-accent);
+  background: var(--dy-accent-soft);
+}
+
+.dy-plate-visual {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 54px;
+  padding: 4px 2px;
+  overflow-x: auto;
+}
+
+.dy-plate-shaft {
+  width: 24px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-border-strong);
+  flex: none;
+}
+
+.dy-plate {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  padding: 0 5px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 5px;
+  color: var(--dy-text);
+  background: var(--dy-card);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.dy-plate.p-45 { height: 50px; border-color: var(--dy-accent); color: var(--dy-accent); }
+.dy-plate.p-25 { height: 42px; }
+.dy-plate.p-10 { height: 34px; }
+.dy-plate.p-5 { height: 28px; }
+.dy-plate.p-2-5 { height: 24px; min-width: 30px; }
+
+.dy-plates-note {
+  color: var(--dy-muted);
+  font-size: 12px;
+}
+
+/* Collapsible exercise history inside LogSheet */
+.dy-history {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--dy-line);
+  border-radius: 12px;
+  background: var(--dy-card-2);
+}
+
+.dy-history-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  color: var(--dy-muted);
+  font-size: 13px;
+}
+
+.dy-history-stats b {
+  color: var(--dy-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.dy-history-spark {
+  width: 100%;
+  height: 36px;
+}
+
+.dy-history-spark polyline {
+  stroke: var(--dy-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dy-history ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dy-history li button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--dy-text);
+  background: var(--dy-card);
+  font-size: 13px;
+  text-align: left;
+}
+
+.dy-history li button:disabled {
+  opacity: 0.7;
+}
+
+.dy-history li button span {
+  overflow: hidden;
+  color: var(--dy-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One-day extra exercise adder */
+.dy-add-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 14px;
+  color: var(--dy-accent);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.dy-add-form {
+  display: grid;
+  gap: 10px;
+}
+
+.dy-add-form label {
+  display: grid;
+  gap: 6px;
+}
+
+.dy-add-form label span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dy-add-form input,
+.dy-add-form select {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--dy-line);
+  border-radius: 10px;
+  color: var(--dy-text);
+  background: var(--dy-card-2);
+  font: inherit;
+  font-size: 15px;
+}
+
+.dy-add-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.dy-add-row button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.dy-add-row button.primary {
+  color: var(--dy-accent-ink);
+  background: var(--dy-accent);
+}
+
+.dy-add-row button.primary:disabled {
+  color: var(--dy-muted);
+  background: var(--dy-card-2);
+}
+
+.dy-add-row button.ghost {
+  color: var(--dy-muted);
+  background: transparent;
+}
+
+.dy-sheet-actions.has-extra {
+  grid-template-columns: 44px 44px 44px 1fr 1fr;
+}
+
+.dy-sheet-actions button.danger {
+  color: var(--color-danger);
+}

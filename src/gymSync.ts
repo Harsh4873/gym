@@ -15,7 +15,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { getFirebaseServices } from './firebase';
-import { PROGRAM_SCHEMA_VERSION } from './storage';
+import { isValidCalendarDateKey, PROGRAM_SCHEMA_VERSION } from './storage';
 import type { LogsByDate, Preferences, ProgramByDay, WorkoutLog } from './types';
 
 const CLOUD_SCHEMA_VERSION = 1 as const;
@@ -100,7 +100,7 @@ function assertPathSegment(value: string, label: string): void {
 }
 
 function assertDateKey(date: string): void {
-  if (!DATE_KEY_PATTERN.test(date)) {
+  if (!DATE_KEY_PATTERN.test(date) || !isValidCalendarDateKey(date)) {
     throw new Error(`Invalid Gym date key: ${date}`);
   }
 }
@@ -144,9 +144,11 @@ function parseWorkoutDocument(
     data.schemaVersion !== CLOUD_SCHEMA_VERSION ||
     data.date !== snapshot.id ||
     !DATE_KEY_PATTERN.test(snapshot.id) ||
+    !isValidCalendarDateKey(snapshot.id) ||
     typeof data.clientId !== 'string' ||
     typeof data.updatedAt !== 'string' ||
     typeof data.updatedAtMs !== 'number' ||
+    !Number.isFinite(data.updatedAtMs) ||
     typeof data.deleted !== 'boolean'
   ) {
     return null;

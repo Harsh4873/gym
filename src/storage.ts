@@ -1,4 +1,5 @@
 import {
+  BRIDGE_SESSION,
   createDefaultExerciseTarget,
   inferExerciseKind,
   isProgramDay,
@@ -9,6 +10,7 @@ import {
   LOWER_BODY_TARGET_V18,
   programDaySlug,
   PROGRAM_SESSION_IDS,
+  REST_DAY_SESSION,
   SESSION_IDS,
   LEGACY_CYCLE_SESSION_IDS,
   SHIPPED_DEFAULT_EXERCISE_NAMES,
@@ -145,6 +147,15 @@ function isValidExercise(value: unknown, expectedDay?: ProgramDay): value is Sto
   );
 }
 
+export function isValidCalendarDateKey(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [year, month, day] = value.split('-').map(Number);
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  return probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day;
+}
+
 function isValidExerciseSet(value: unknown): value is ExerciseSet {
   return (
     isPlainRecord(value) &&
@@ -152,7 +163,8 @@ function isValidExerciseSet(value: unknown): value is ExerciseSet {
     value.id.trim().length > 0 &&
     (value.weightMode === 'bodyweight' || value.weightMode === 'pounds') &&
     typeof value.pounds === 'string' &&
-    typeof value.reps === 'string'
+    typeof value.reps === 'string' &&
+    (value.holdSeconds === undefined || typeof value.holdSeconds === 'string')
   );
 }
 
@@ -260,6 +272,7 @@ function isValidWorkoutLog(date: string, value: unknown): value is WorkoutLog {
     isValidTimestamp(value.updatedAt) &&
     (value.startedAt === undefined || isValidTimestamp(value.startedAt)) &&
     (value.finishedAt === undefined || isValidTimestamp(value.finishedAt)) &&
+    (value.bodyWeight === undefined || typeof value.bodyWeight === 'string' || typeof value.bodyWeight === 'number') &&
     snapshotIsValid
   );
 }
@@ -1089,6 +1102,8 @@ export function parseGymBackup(payload: unknown): GymBackup | null {
   }
   const includedDays: ProgramDay[] = [
     ...backupDays,
+    ...(Array.isArray(backupProgram[BRIDGE_SESSION]) ? [BRIDGE_SESSION] : []),
+    ...(Array.isArray(backupProgram[REST_DAY_SESSION]) ? [REST_DAY_SESSION] : []),
     ...(Array.isArray(backupProgram['Walk + Abs']) ? ['Walk + Abs' as ProgramDay] : []),
   ];
 
@@ -1122,7 +1137,7 @@ export function parseGymBackup(payload: unknown): GymBackup | null {
   }
 
   const logsAreValid = Object.entries(scrubbedLogs).every(([date, log]) => {
-    return /^\d{4}-\d{2}-\d{2}$/.test(date) && isValidWorkoutLog(date, log);
+    return isValidCalendarDateKey(date) && isValidWorkoutLog(date, log);
   });
   if (!logsAreValid) {
     return null;

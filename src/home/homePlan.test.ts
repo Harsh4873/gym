@@ -158,7 +158,7 @@ describe('home log', () => {
     const storage = memoryStorage();
     storage.setItem(HOME_LOG_STORAGE_KEY, '{not json');
     expect(loadHomeLog(storage)).toEqual([]);
-    storage.setItem(HOME_LOG_STORAGE_KEY, JSON.stringify([{ id: 1 }, entry('ok', {})]));
+    storage.setItem(HOME_LOG_STORAGE_KEY, JSON.stringify([{ id: 1 }, { ...entry('bad', {}), reps: { 'push-ups': 'nope' } }, entry('ok', {})]));
     expect(loadHomeLog(storage).map((item) => item.id)).toEqual(['ok']);
   });
 });

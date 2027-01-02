@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LEGACY_PROGRAM, LEGACY_SESSION_IDS, PROGRAM, PROGRAM_SESSION_IDS, RETIRED_WEEKDAY_STRETCH, SESSION_IDS, WEEK_DAYS } from './program';
-import { createGymBackup, DEFAULT_PREFERENCES, normalizeLog, normalizePreferences, normalizeProgram, loadProgram, parseGymBackup, PROGRAM_SCHEMA_VERSION, PROGRAM_STORAGE_KEY, STORAGE_KEY, upgradeProgram } from './storage';
+import { createGymBackup, DEFAULT_PREFERENCES, isValidCalendarDateKey, normalizeLog, normalizePreferences, normalizeProgram, loadProgram, parseGymBackup, PROGRAM_SCHEMA_VERSION, PROGRAM_STORAGE_KEY, STORAGE_KEY, upgradeProgram } from './storage';
 import type { Exercise, Weekday } from './types';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -123,5 +123,27 @@ describe('body weight fields', () => {
   it('keeps per-exercise load choices keyed by name', () => {
     expect(normalizePreferences({ loadTypes: { '  Dips ': 'weighted', curls: 'bogus' } }).loadTypes).toEqual({ dips: 'weighted' });
     expect('loadTypes' in normalizePreferences({})).toBe(false);
+  });
+});
+
+describe('backup validation', () => {
+  it('rejects impossible calendar dates and malformed holdSeconds', () => {
+    expect(isValidCalendarDateKey('2026-02-28')).toBe(true);
+    expect(isValidCalendarDateKey('2026-02-31')).toBe(false);
+    expect(isValidCalendarDateKey('2024-02-29')).toBe(true);
+    expect(isValidCalendarDateKey('2026-13-01')).toBe(false);
+
+    const backup = createGymBackup({
+      '2026-02-31': normalizeLog('2026-02-31', {}),
+    }, PROGRAM, DEFAULT_PREFERENCES);
+    expect(parseGymBackup(backup)).toBeNull();
+
+    const badHold = createGymBackup({
+      '2026-12-21': normalizeLog('2026-12-21', {
+        details: { x: { sets: [{ id: 's1', weightMode: 'bodyweight', pounds: '', reps: '' }] } },
+      }),
+    }, PROGRAM, DEFAULT_PREFERENCES);
+    (badHold.logs['2026-12-21'].details.x.sets[0] as unknown as Record<string, unknown>).holdSeconds = 42;
+    expect(parseGymBackup(badHold)).toBeNull();
   });
 });

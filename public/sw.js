@@ -87,25 +87,24 @@ self.addEventListener('fetch', (event) => {
     // Only the app itself is saved. Help and any other page needs the network.
     if (url.pathname !== APP) return;
     const saved = () => caches.match(APP);
-    const fresh = fetch(request);
+    let slowTimer;
+    const fresh = fetch(request).finally(() => { clearTimeout(slowTimer); });
     event.waitUntil(fresh.then((response) => (response.ok ? save(response.clone()) : undefined)).catch(() => undefined));
-    const slow = new Promise((resolve) => { setTimeout(resolve, WAIT_MS); }).then(saved).then((hit) => hit ?? fresh);
+    const slow = new Promise((resolve) => { slowTimer = setTimeout(resolve, WAIT_MS); }).then(saved).then((hit) => hit ?? fresh);
     event.respondWith(Promise.race([fresh.catch(async () => (await saved()) ?? Response.error()), slow.catch(() => Response.error())]));
     return;
   }
 
-  // Photos stay once they have been opened, across versions and up to a limit. A saved one shows at once.
+  // Photos stay once they have been opened, across versions and up to a limit. A saved one shows at once without re-downloading.
   if (url.pathname.startsWith(`${APP}exercises/`)) {
-    const fresh = fetch(request).then(async (response) => {
+    event.respondWith(caches.match(request).then((hit) => hit ?? fetch(request).then(async (response) => {
       if (!response.ok) return response;
       const cache = await caches.open(PHOTOS);
       await cache.put(request, response.clone());
       const keys = await cache.keys();
       await Promise.all(keys.slice(0, Math.max(0, keys.length - MOST_PHOTOS)).map((key) => cache.delete(key)));
       return response;
-    });
-    event.waitUntil(fresh.catch(() => undefined));
-    event.respondWith(caches.match(request).then((hit) => hit ?? fresh).catch(() => Response.error()));
+    })).catch(() => Response.error()));
     return;
   }
 

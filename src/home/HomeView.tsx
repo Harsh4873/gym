@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Minus, Pause, Play, Plus, SkipForward, X } from 'lucide-react';
 import { MoveVisual } from './MoveVisual';
 import { MobilityCard } from './MobilityRoutine';
-import { CountdownRing, CueSteps, KeysHint, PhaseBanner, PhotoNote, beep, buzz, createAudio, phaseText, usePlayerKeys, useWakeLock } from './playerKit';
+import { CountdownRing, CueSteps, KeysHint, PhaseBanner, PhotoNote, beep, buzz, closeAudio, createAudio, phaseText, usePlayerKeys, useWakeLock } from './playerKit';
 import type { PlayerPhase } from './playerKit';
 import {
   HOME_PLAN,
@@ -65,7 +65,7 @@ function RepStepper({
           onChange(Number.isFinite(next) ? next : null);
         }}
       />
-      <button type="button" aria-label={`More ${label}`} onClick={() => onChange(value === null ? base + (placeholder === null ? 1 : 0) : value + 1)}>
+      <button type="button" aria-label={`More ${label}`} onClick={() => onChange(Math.min(999, value === null ? base + (placeholder === null ? 1 : 0) : value + 1))}>
         <Plus aria-hidden="true" />
       </button>
     </div>
@@ -98,6 +98,7 @@ function CircuitPlayer({
   const [confirmingExit, setConfirmingExit] = useState(false);
   const [reps, setReps] = useState<RepsByMove>({});
   const endsAt = useRef(Date.now() + steps[0].seconds * 1000);
+  const remainingMsRef = useRef(steps[0].seconds * 1000);
   const lastCountdownBeep = useRef<number | null>(null);
   const sessionId = useRef(`${dateKey}-${Date.now().toString(36)}`);
 
@@ -110,16 +111,19 @@ function CircuitPlayer({
     lastCountdownBeep.current = null;
     if (next >= steps.length) {
       setFinished(true);
+      remainingMsRef.current = 0;
       setRemainingMs(0);
       beep(audio, 880, 220);
-      window.setTimeout(() => beep(audio, 1320, 420), 240);
+      beep(audio, 1320, 420, 0.18, 0.24);
       buzz([180, 80, 180, 80, 320]);
       return;
     }
     const target = steps[Math.max(0, next)];
+    const durationMs = target.seconds * 1000;
     setIndex(Math.max(0, next));
-    endsAt.current = Date.now() + target.seconds * 1000;
-    setRemainingMs(target.seconds * 1000);
+    endsAt.current = Date.now() + durationMs;
+    remainingMsRef.current = durationMs;
+    setRemainingMs(durationMs);
     if (target.kind === 'work') {
       beep(audio, 1046, 320, 0.22);
       buzz(220);
@@ -142,31 +146,50 @@ function CircuitPlayer({
         lastCountdownBeep.current = secondsLeft;
         beep(audio, 660, 110, 0.14);
       }
+      remainingMsRef.current = left;
       setRemainingMs(left);
     }, 100);
     return () => window.clearInterval(timer);
   }, [audio, confirmingExit, finished, goTo, index, paused]);
 
   const pause = () => {
+    const left = Math.max(0, endsAt.current - Date.now());
+    remainingMsRef.current = left;
+    setRemainingMs(left);
     setPaused(true);
-    setRemainingMs(Math.max(0, endsAt.current - Date.now()));
   };
   const resume = () => {
-    endsAt.current = Date.now() + remainingMs;
+    endsAt.current = Date.now() + remainingMsRef.current;
     setPaused(false);
   };
   const openExit = () => {
-    if (!paused) setRemainingMs(Math.max(0, endsAt.current - Date.now()));
+    if (!paused) {
+      const left = Math.max(0, endsAt.current - Date.now());
+      remainingMsRef.current = left;
+      setRemainingMs(left);
+    }
     setConfirmingExit(true);
   };
   const closeExit = () => {
-    endsAt.current = Date.now() + remainingMs;
+    endsAt.current = Date.now() + remainingMsRef.current;
     setConfirmingExit(false);
   };
+  useEffect(() => {
+    if (!confirmingExit) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeExit();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [confirmingExit]);
   usePlayerKeys(!finished && !confirmingExit, {
     toggle: () => (paused ? resume() : pause()),
     next: () => goTo(index + 1),
     previous: () => goTo(Math.max(0, index - 1)),
+    onEscape: openExit,
   });
 
   const setRep = (moveId: string, round: number, value: number | null) => {
@@ -205,7 +228,7 @@ function CircuitPlayer({
         <header className="circuit-top">
           <span />
           <strong>Done in {formatMinutes(totalMs / 1000)}</strong>
-          <button type="button" className="circuit-icon" aria-label="Close" onClick={() => save(true)}>
+          <button type="button" className="circuit-icon" aria-label="Save and close" onClick={() => save(true)}>
             <X aria-hidden="true" />
           </button>
         </header>
@@ -343,6 +366,11 @@ export default function HomeView({ todayKey }: { todayKey: string }) {
     setRounds(count);
     saveHomeRounds(count);
   };
+
+  useEffect(() => () => {
+    closeAudio(audio.current);
+    audio.current = null;
+  }, []);
 
   useEffect(() => setDayIndex(todayIndex), [todayIndex]);
 

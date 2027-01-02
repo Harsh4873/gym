@@ -48,7 +48,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ComponentType, CSSProperties, Dispatch, KeyboardEvent as ReactKeyboardEvent, ReactNode, SetStateAction, SVGProps } from 'react';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   addDays,
   endOfMonth,
@@ -86,6 +86,7 @@ import {
 } from './exerciseLibrary';
 import {
   createDefaultExerciseTarget,
+  daysBetweenDateKeys,
   getSessionForDate,
   programExercisesForDate,
   getWorkoutSectionKey,
@@ -129,6 +130,7 @@ import {
 import { useGymSync, type GymSyncController, type GymSyncStatus } from './useGymSync';
 import { ActionSheet, BlockBoard, ExerciseSheetLead, MiniRing, ProgressRing, useSheetHistory } from './board';
 import { buildPersonalRecords, heatmapWeeks, quickSetValues, workingSets } from './insights';
+import { buildMuscleSetTotals } from './muscleStats';
 import { DEFAULT_LAYOUT, loadLayout, saveLayout, type BlockId, type BoardLayout } from './layout';
 import { useSortable } from './useSortable';
 import type {
@@ -1876,7 +1878,7 @@ export function WorkoutPanel({
         daySkipped: false,
       }),
     );
-    setRestTimer({ dateKey, remainingSeconds: restSeconds });
+    setRestTimer({ dateKey, remainingSeconds: 0 });
   };
 
   const reopenSession = () => {
@@ -1947,7 +1949,7 @@ export function WorkoutPanel({
         daySkipped: false,
       }),
     );
-    setRestTimer({ dateKey, remainingSeconds: restSeconds });
+    setRestTimer({ dateKey, remainingSeconds: 0 });
   };
 
   const skipDay = () => {
@@ -2781,17 +2783,31 @@ function MilestonesView({
   todayKey,
   getExercises,
   openLogbook,
+  library = [],
 }: {
   logs: LogsByDate;
   preferences: Preferences;
   todayKey: string;
   getExercises: GetExercisesForDate;
   openLogbook: (dateKey: string) => void;
+  library?: FreeExerciseRecord[];
 }) {
+  const [muscleRange, setMuscleRange] = useState<'week' | 'month'>('week');
   const volumeOn = (dateKey: string) => logLoadVolume(dateKey, logs, preferences, getExercises);
   const stats = buildTrainingStats(logs, todayKey, getExercises, volumeOn);
   const maxVolume = Math.max(1, ...stats.weeklyTrend.map((entry) => entry.volume));
   const weeks = heatmapWeeks(todayKey, 16);
+  const muscleDateKeys = useMemo(() => {
+    if (muscleRange === 'month') return buildRecentDates(todayKey, 28);
+    const weekStart = startOfWeek(parseDateKey(todayKey));
+    return Array.from({ length: 7 }, (_, index) => toDateKey(addDays(weekStart, index))).filter((key) => key <= todayKey);
+  }, [muscleRange, todayKey]);
+  const muscleTotals = useMemo(
+    () => buildMuscleSetTotals(logs, muscleDateKeys, getExercises, library),
+    [logs, muscleDateKeys, getExercises, library],
+  );
+  const maxMuscleSets = Math.max(1, ...muscleTotals.map((item) => item.sets));
+  const totalMuscleSets = muscleTotals.reduce((sum, item) => sum + item.sets, 0);
   const dayVolume = new Map<string, number>();
   const dayDone = new Set<string>();
   Object.values(logs).forEach((entry) => {
@@ -2882,21 +2898,48 @@ function MilestonesView({
           <TrendingUp aria-hidden="true" />
           <h3>Last 7 days</h3>
         </div>
-        <div className="load-bars" role="list">
+        <div className="load-bars" role="group" aria-label="Pounds moved over the last 7 days">
           {stats.weeklyTrend.map((entry) => (
-            <div
+            <button
               key={entry.dateKey}
-              role="listitem"
+              type="button"
               className="load-bar"
               data-tip={`${formatShortDate(entry.dateKey)}, ${entry.volume.toLocaleString()} lb`}
               aria-label={`${formatShortDate(entry.dateKey)}, ${entry.volume.toLocaleString()} pounds lifted`}
+              onClick={() => openLogbook(entry.dateKey)}
             >
               <span style={{ height: `${Math.max(3, Math.round((entry.volume / maxVolume) * 100))}%` }} />
               <small>{parseDateKey(entry.dateKey).toLocaleDateString('en-US', { weekday: 'narrow' })}</small>
-            </div>
+            </button>
           ))}
         </div>
       </section>
+
+      {totalMuscleSets > 0 && (
+        <section className="timeline-section muscle-section" aria-label="Working sets by muscle">
+          <div className="section-title muscle-head">
+            <span className="muscle-title">
+              <Dumbbell aria-hidden="true" />
+              <h3>Sets by muscle</h3>
+            </span>
+            <div className="muscle-range" role="group" aria-label="Muscle breakdown range">
+              <button type="button" aria-pressed={muscleRange === 'week'} onClick={() => setMuscleRange('week')}>This week</button>
+              <button type="button" aria-pressed={muscleRange === 'month'} onClick={() => setMuscleRange('month')}>28 days</button>
+            </div>
+          </div>
+          <ul className="muscle-bars">
+            {muscleTotals.map(({ group, sets }) => (
+              <li key={group}>
+                <span>{group}</span>
+                <div className="muscle-track" aria-hidden="true">
+                  <i style={{ width: `${(sets / maxMuscleSets) * 100}%` }} />
+                </div>
+                <b>{sets}</b>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="timeline-section">
         <div className="section-title">
@@ -3109,7 +3152,7 @@ function LogbookView({
 }
 
 function formatRelativeDay(dateKey: string, todayKey: string): string {
-  const diff = Math.round((parseDateKey(dateKey).getTime() - parseDateKey(todayKey).getTime()) / 86_400_000);
+  const diff = daysBetweenDateKeys(todayKey, dateKey);
   if (diff === -1) return 'Yesterday';
   if (diff === 1) return 'Tomorrow';
   return diff < 0 ? `${-diff} days ago` : `In ${diff} days`;
@@ -3349,7 +3392,7 @@ export function ExerciseGuideDialog({
       }
       const focusable = Array.from(
         dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex="0"]'),
-      ).filter((element) => !element.hasAttribute('disabled'));
+      ).filter((element) => !element.hasAttribute('disabled') && element.getClientRects().length > 0);
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       if (!first || !last) {
@@ -3571,6 +3614,7 @@ export function SearchView({
 
   useEffect(() => {
     let cancelled = false;
+    let strengthTimer: number | undefined;
     setLibraryStatus('loading');
     setStrengthCatalogReady(false);
     setStrengthCatalogError(false);
@@ -3581,7 +3625,7 @@ export function SearchView({
         }
         setLibrary(records);
         setLibraryStatus('ready');
-        window.setTimeout(() => {
+        strengthTimer = window.setTimeout(() => {
           loadStrengthExerciseLibrary()
             .then((strength) => {
               if (cancelled) {
@@ -3605,6 +3649,7 @@ export function SearchView({
       });
     return () => {
       cancelled = true;
+      if (strengthTimer !== undefined) window.clearTimeout(strengthTimer);
     };
   }, [loadAttempt]);
 
@@ -4411,6 +4456,7 @@ function SettingsView({
                           type="number"
                           min="1"
                           max="20"
+                          aria-label={`${exercise.kind === 'stretch' ? 'Rounds' : 'Sets'} for ${exercise.name}`}
                           value={shownTarget(exercise, 'sets')}
                           onChange={(event) => onTargetChange(exercise.id, 'sets', event.target.value)}
                           onBlur={() => onTargetBlur(exercise.id, 'sets')}
@@ -4423,6 +4469,7 @@ function SettingsView({
                             <input
                               type="number"
                               min="1"
+                              aria-label={`Rep min for ${exercise.name}`}
                               value={shownTarget(exercise, 'repMin')}
                               onChange={(event) => onTargetChange(exercise.id, 'repMin', event.target.value)}
                               onBlur={() => onTargetBlur(exercise.id, 'repMin')}
@@ -4433,6 +4480,7 @@ function SettingsView({
                             <input
                               type="number"
                               min="1"
+                              aria-label={`Rep max for ${exercise.name}`}
                               value={shownTarget(exercise, 'repMax')}
                               onChange={(event) => onTargetChange(exercise.id, 'repMax', event.target.value)}
                               onBlur={() => onTargetBlur(exercise.id, 'repMax')}
@@ -4446,6 +4494,7 @@ function SettingsView({
                           type="number"
                           min="0"
                           max="1800"
+                          aria-label={`Rest seconds for ${exercise.name}`}
                           value={shownTarget(exercise, 'restSeconds')}
                           onChange={(event) => onTargetChange(exercise.id, 'restSeconds', event.target.value)}
                           onBlur={() => onTargetBlur(exercise.id, 'restSeconds')}
@@ -4487,6 +4536,7 @@ export default function App() {
   const [logbookStyle, setLogbookStyle] = useState<LogbookStyle>(() => getStoredLogbookStyle());
   const [trainingMode, setTrainingMode] = useState<TrainingMode>(() => loadTrainingMode());
   const [guideExercise, setGuideExercise] = useState<Exercise | null>(null);
+  const guideSheet = useSheetHistory(Boolean(guideExercise), () => setGuideExercise(null));
   const exerciseLibrary = useExerciseLibrary();
   const sync = useGymSync({ logs, setLogs, program, setProgram, preferences, setPreferences });
   const previousActiveTab = useRef(activeTab);
@@ -4575,7 +4625,11 @@ export default function App() {
     if (metaTheme) {
       metaTheme.content = theme === 'dark' ? '#0b0c0f' : '#f2f4f7';
     }
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Private browsing can block storage. The theme still applies for this visit.
+    }
   }, [theme]);
 
   const navigate = (tab: TabId) => {
@@ -4693,10 +4747,11 @@ export default function App() {
       if (!existing?.exerciseSnapshot) return current;
       const snapshot = existing.exerciseSnapshot;
       if (!snapshot.some((item) => item.id === exercise.id)) return current;
-      return { ...current, [dateKey]: { ...existing,
+      return { ...current, [dateKey]: touchLog({
+        ...existing,
         exerciseSnapshot: snapshot.map((item) => item.id === exercise.id ? alternative : item),
-        updatedAt: new Date().toISOString(),
-      } };
+        skipped: existing.skipped.filter((id) => id !== exercise.id),
+      }) };
     });
   };
 
@@ -4764,10 +4819,13 @@ export default function App() {
     navigate('logbook');
   };
 
-  const getExercises: GetExercisesForDate = (dateKey) => {
-    const exercises = resolveDayExercises(dateKey, logs[dateKey], getProgramExercisesForDate(dateKey, program));
-    return dateKey >= todayKey ? moveStretchToMorning(exercises) : exercises;
-  };
+  const getExercises: GetExercisesForDate = useCallback(
+    (dateKey) => {
+      const exercises = resolveDayExercises(dateKey, logs[dateKey], getProgramExercisesForDate(dateKey, program));
+      return dateKey >= todayKey ? moveStretchToMorning(exercises) : exercises;
+    },
+    [logs, program, todayKey],
+  );
 
   const updateExerciseOrder = (dateKey: string, exerciseIds: string[]) => {
     setLogs((current) => {
@@ -4795,7 +4853,7 @@ export default function App() {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const importBackup = async (file: File) => {
@@ -4804,7 +4862,15 @@ export default function App() {
       return;
     }
 
-    const backup = parseGymBackup(await file.text());
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      window.alert('Could not read that file. Nothing was changed.');
+      return;
+    }
+
+    const backup = parseGymBackup(text);
     if (!backup) {
       window.alert('That file is not a valid Gym backup. Nothing was changed.');
       return;
@@ -4883,6 +4949,7 @@ export default function App() {
             todayKey={todayKey}
             getExercises={getExercises}
             openLogbook={openLogbook}
+            library={exerciseLibrary}
           />
         )}
         {activeTab === 'logbook' && trainingMode === 'home' && <HomeView todayKey={todayKey} />}
@@ -4956,7 +5023,7 @@ export default function App() {
             getExerciseKind(guideExercise) === 'stretch' ? 'stretch' : 'strength',
           )}
           saved
-          onClose={() => setGuideExercise(null)}
+          onClose={guideSheet.close}
         />
       )}
 

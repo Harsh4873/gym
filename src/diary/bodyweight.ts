@@ -123,9 +123,10 @@ export interface SetDraft {
 }
 
 /**
- * What to put in the boxes for the next set. Same slot from last time first,
- * then the set you just did, then the target reps. A weighted lift never gets
- * a guessed weight: if there is no number to copy the box stays empty.
+ * What to put in the boxes for the next set. The set you just logged above
+ * first, then the same slot from last time, then last time's final set, then
+ * target reps. A weighted lift never gets a guessed weight: if there is no
+ * number to copy the box stays empty.
  */
 export function draftNextSet(options: {
   sets: ExerciseSet[];

@@ -10,6 +10,7 @@ describe('mobility and stretch card', () => {
     expect(html).toContain('Mobility and stretch');
     expect(html).toContain('13 min, 16 moves, 50s each');
     expect(html).toContain('Start');
+    expect(html).toContain('aria-label="Mobility this week"');
     MOBILITY_MOVES.forEach((move) => expect(html).toContain(move.name.replace("'", '&#x27;')));
   });
 

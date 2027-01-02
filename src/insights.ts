@@ -37,6 +37,17 @@ export function getSetReps(set: ExerciseSet): number {
   return Number.isFinite(reps) && reps > 0 ? reps : 0;
 }
 
+/** Epley estimated one-rep max for sets of 1 to 12 reps. Returns null past 12 reps where the estimate gets noisy. */
+export function estimateOneRepMax(pounds: number, reps: number): number | null {
+  if (!Number.isFinite(pounds) || pounds <= 0 || !Number.isFinite(reps) || reps <= 0) {
+    return null;
+  }
+  const wholeReps = Math.round(reps);
+  if (wholeReps === 1) return Math.round(pounds);
+  if (wholeReps > 12) return null;
+  return Math.round(pounds * (1 + wholeReps / 30));
+}
+
 /** Warmups are logged and visible, but only main, heavy, and drop sets count as work. */
 export function workingSets(sets: ExerciseSet[], structure: Exercise['target']['setStructure']): ExerciseSet[] {
   return structure === 'upper-drop' || structure === 'legs' ? sets.slice(1) : sets;

@@ -6,8 +6,11 @@ Gym is a workout log at `harsh.bet/gym/`. It opens on the day's session, keeps e
 
 - A bridge session on December 18, 2026, then distinct Monday to Friday CBAT/LBSA sessions from December 21. Saturday and Sunday are rest, walk, or badminton days; earlier dates retain their original schedule.
 - Reusable session templates built from exercises, sets, reps, and supersets
-- Fast per-set logging with weight, reps, and rest during a live session
-- Calendar of past sessions with weekly volume and progress trends
+- Fast per-set logging with weight, reps, and a rest timer with chime and mute control during a live session
+- In-sheet exercise history, estimated 1RM (1–12 reps), live **New best** badges, and a barbell plate calculator (45, 35, and 25 lb bars)
+- One-day extra exercises that leave your weekly plan untouched
+- Daily guided mobility and stretch player with week dots and streak tracking
+- Calendar of past sessions with weekly volume, **Sets by muscle** breakdown (this week / 28 days), and progress trends
 - Personal records and milestone tracking per exercise
 - Light and dark themes with a responsive, phone-first layout
 

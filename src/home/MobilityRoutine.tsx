@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, ChevronLeft, Pause, Play, SkipForward, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, Flame, Pause, Play, SkipForward, X } from 'lucide-react';
 import { MoveVisual } from './MoveVisual';
 import { formatMinutes } from './homePlan';
 import {
@@ -8,11 +8,13 @@ import {
   MOBILITY_ROUNDS,
   MOBILITY_WORK_SEC,
   buildMobilitySteps,
-  isMobilityDone,
+  loadMobilityDays,
   markMobilityDone,
+  mobilityStreak,
+  mobilityWeekDots,
   mobilityWorkSeconds,
 } from './mobility';
-import { CountdownRing, CueSteps, KeysHint, PhaseBanner, PhotoNote, beep, buzz, createAudio, phaseText, usePlayerKeys, useWakeLock } from './playerKit';
+import { CountdownRing, CueSteps, KeysHint, PhaseBanner, PhotoNote, beep, buzz, closeAudio, createAudio, phaseText, usePlayerKeys, useWakeLock } from './playerKit';
 import type { PlayerPhase } from './playerKit';
 import './home.css';
 
@@ -37,6 +39,7 @@ function MobilityPlayer({
   const [finished, setFinished] = useState(false);
   const [confirmingExit, setConfirmingExit] = useState(false);
   const endsAt = useRef(Date.now() + steps[0].seconds * 1000);
+  const remainingMsRef = useRef(steps[0].seconds * 1000);
   const lastCountdownBeep = useRef<number | null>(null);
   const switchCalled = useRef(false);
 
@@ -63,16 +66,19 @@ function MobilityPlayer({
     switchCalled.current = false;
     if (next >= steps.length) {
       setFinished(true);
+      remainingMsRef.current = 0;
       setRemainingMs(0);
       beep(audio, 880, 220);
-      window.setTimeout(() => beep(audio, 1320, 420), 240);
+      beep(audio, 1320, 420, 0.18, 0.24);
       buzz([180, 80, 180, 80, 320]);
       return;
     }
     const target = steps[Math.max(0, next)];
+    const durationMs = target.seconds * 1000;
     setIndex(Math.max(0, next));
-    endsAt.current = Date.now() + target.seconds * 1000;
-    setRemainingMs(target.seconds * 1000);
+    endsAt.current = Date.now() + durationMs;
+    remainingMsRef.current = durationMs;
+    setRemainingMs(durationMs);
     beep(audio, 1046, 320, 0.22);
     buzz(220);
   }, [audio, steps]);
@@ -91,38 +97,68 @@ function MobilityPlayer({
         && left <= (current.seconds * 1000) / 2) {
         switchCalled.current = true;
         beep(audio, 880, 160, 0.16);
-        window.setTimeout(() => beep(audio, 880, 160, 0.16), 200);
+        beep(audio, 880, 160, 0.16, 0.2);
         buzz([90, 60, 90]);
       }
       if (secondsLeft <= 3 && lastCountdownBeep.current !== secondsLeft) {
         lastCountdownBeep.current = secondsLeft;
         beep(audio, 660, 110, 0.14);
       }
+      remainingMsRef.current = left;
       setRemainingMs(left);
     }, 100);
     return () => window.clearInterval(timer);
   }, [audio, confirmingExit, finished, goTo, index, moves, paused, steps]);
 
   const pause = () => {
+    const left = Math.max(0, endsAt.current - Date.now());
+    remainingMsRef.current = left;
+    setRemainingMs(left);
     setPaused(true);
-    setRemainingMs(Math.max(0, endsAt.current - Date.now()));
   };
   const resume = () => {
-    endsAt.current = Date.now() + remainingMs;
+    endsAt.current = Date.now() + remainingMsRef.current;
     setPaused(false);
   };
   const openExit = () => {
-    if (!paused) setRemainingMs(Math.max(0, endsAt.current - Date.now()));
+    if (!paused) {
+      const left = Math.max(0, endsAt.current - Date.now());
+      remainingMsRef.current = left;
+      setRemainingMs(left);
+    }
     setConfirmingExit(true);
   };
   const closeExit = () => {
-    endsAt.current = Date.now() + remainingMs;
+    endsAt.current = Date.now() + remainingMsRef.current;
     setConfirmingExit(false);
   };
+  useEffect(() => {
+    if (!confirmingExit) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeExit();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [confirmingExit]);
+  useEffect(() => {
+    if (!finished) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onFinish();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [finished, onFinish]);
   usePlayerKeys(!finished && !confirmingExit, {
     toggle: () => (paused ? resume() : pause()),
     next: () => goTo(index + 1),
     previous: () => goTo(Math.max(0, index - 1)),
+    onEscape: openExit,
   });
 
   const elapsedMs = steps.slice(0, index).reduce((sum, item) => sum + item.seconds * 1000, 0)
@@ -231,15 +267,23 @@ function MobilityPlayer({
   );
 }
 
-/** The daily mobility and stretch routine: a card with every move, and a guided 30-second player. */
+/** The daily mobility and stretch routine: a card with every move, streak, and guided player. */
 export function MobilityCard({ dateKey }: { dateKey: string }) {
-  const [done, setDone] = useState(() => isMobilityDone(dateKey));
+  const [savedDays, setSavedDays] = useState<string[]>(() => loadMobilityDays());
   const [showMoves, setShowMoves] = useState(false);
   const [playing, setPlaying] = useState(false);
   const audio = useRef<AudioContext | null>(null);
-  const titleId = `mobility-title-${dateKey}`;
+  const titleId = useId();
+  const done = savedDays.includes(dateKey);
+  const streak = useMemo(() => mobilityStreak(savedDays, dateKey), [savedDays, dateKey]);
+  const weekDots = useMemo(() => mobilityWeekDots(savedDays, dateKey), [savedDays, dateKey]);
 
-  useEffect(() => setDone(isMobilityDone(dateKey)), [dateKey]);
+  useEffect(() => setSavedDays(loadMobilityDays()), [dateKey]);
+
+  useEffect(() => () => {
+    closeAudio(audio.current);
+    audio.current = null;
+  }, []);
 
   useEffect(() => {
     if (!playing) return undefined;
@@ -258,8 +302,7 @@ export function MobilityCard({ dateKey }: { dateKey: string }) {
   };
 
   const finish = () => {
-    markMobilityDone(dateKey);
-    setDone(true);
+    setSavedDays(markMobilityDone(dateKey));
     setPlaying(false);
   };
 
@@ -274,12 +317,32 @@ export function MobilityCard({ dateKey }: { dateKey: string }) {
             {MOBILITY_ROUNDS > 1 ? `, ${MOBILITY_ROUNDS} times through` : ''}
           </p>
         </div>
-        {done && (
-          <span className="mobility-done">
-            <Check aria-hidden="true" /> Done
-          </span>
-        )}
+        <div className="mobility-badges">
+          {streak > 0 && (
+            <span className="mobility-streak" aria-label={`${streak} day mobility streak`}>
+              <Flame aria-hidden="true" /> {streak}d
+            </span>
+          )}
+          {done && (
+            <span className="mobility-done">
+              <Check aria-hidden="true" /> Done
+            </span>
+          )}
+        </div>
       </header>
+
+      <ol className="mobility-week" aria-label="Mobility this week">
+        {weekDots.map((dot) => (
+          <li
+            key={dot.dateKey}
+            className={`${dot.done ? 'is-done' : ''} ${dot.isSelected ? 'is-today' : ''}`}
+            aria-label={`${dot.dateKey}: ${dot.done ? 'done' : 'not done'}`}
+          >
+            <i aria-hidden="true">{dot.done ? <Check /> : null}</i>
+            <span>{dot.label}</span>
+          </li>
+        ))}
+      </ol>
 
       <ol className="mobility-strip" aria-label="Mobility and stretch moves">
         {MOBILITY_MOVES.map((move, index) => (

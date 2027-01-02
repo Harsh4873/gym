@@ -11,6 +11,8 @@ import {
   isMobilityDone,
   loadMobilityDays,
   markMobilityDone,
+  mobilityStreak,
+  mobilityWeekDots,
   mobilityWorkSeconds,
 } from './mobility';
 
@@ -83,5 +85,18 @@ describe('mobility done days', () => {
   it('keeps working when storage refuses the write', () => {
     const storage = { getItem: () => null, setItem: () => { throw new Error('full'); } };
     expect(markMobilityDone('2026-12-27', storage)).toEqual(['2026-12-27']);
+  });
+
+  it('computes the streak and Monday-start week dots without breaking on today', () => {
+    const days = ['2026-12-26', '2026-12-25', '2026-12-24'];
+    expect(mobilityStreak(days, '2026-12-27')).toBe(3);
+    expect(mobilityStreak([...days, '2026-12-27'], '2026-12-27')).toBe(4);
+    expect(mobilityStreak(['2026-12-24'], '2026-12-27')).toBe(0);
+
+    const dots = mobilityWeekDots(['2026-12-21', '2026-12-23'], '2026-12-23');
+    expect(dots).toHaveLength(7);
+    expect(dots[0]).toMatchObject({ dateKey: '2026-12-21', label: 'M', done: true, isSelected: false });
+    expect(dots[2]).toMatchObject({ dateKey: '2026-12-23', label: 'W', done: true, isSelected: true });
+    expect(dots[6]).toMatchObject({ dateKey: '2026-12-27', label: 'S', done: false, isSelected: false });
   });
 });

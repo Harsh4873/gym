@@ -252,7 +252,8 @@ function isLogEntry(value: unknown): value is HomeLogEntry {
     && typeof entry.dateKey === 'string'
     && typeof entry.weekday === 'number'
     && typeof entry.finishedAt === 'string'
-    && !!entry.reps && typeof entry.reps === 'object';
+    && !!entry.reps && typeof entry.reps === 'object' && !Array.isArray(entry.reps)
+    && Object.values(entry.reps).every((rounds) => Array.isArray(rounds));
 }
 
 export function loadHomeLog(storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): HomeLogEntry[] {
@@ -279,12 +280,13 @@ export function appendHomeLog(
 
 /** Reps from the most recent session that logged this move. */
 export function lastRepsFor(log: HomeLogEntry[], moveId: string): Array<number | null> | null {
-  const entry = log.find((item) => item.reps[moveId]?.some((value) => typeof value === 'number'));
+  const entry = log.find((item) => Array.isArray(item.reps[moveId]) && item.reps[moveId].some((value) => typeof value === 'number'));
   return entry ? entry.reps[moveId] : null;
 }
 
 export function totalReps(values: Array<number | null> | undefined): number {
-  return (values ?? []).reduce<number>((sum, value) => sum + (typeof value === 'number' ? value : 0), 0);
+  if (!Array.isArray(values)) return 0;
+  return values.reduce<number>((sum, value) => sum + (typeof value === 'number' && Number.isFinite(value) ? value : 0), 0);
 }
 
 function safeStorage(): Storage | undefined {

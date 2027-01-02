@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, ExerciseSet, LogsByDate, WorkoutLog } from '../types';
+import { bestSetIndex, estimatedOneRepMaxForSet } from './useDiary';
 import { bodyWeightHistory, bodyWeightOn, draftNextSet, formatLoggedSet, getLoadType, logLoadVolume, makeSetScorer, setLoadVolume } from './bodyweight';
 import { buildPersonalRecords } from '../insights';
 
@@ -118,5 +119,19 @@ describe('progress with body weight', () => {
     const dips = records.find((record) => record.name === 'Dips');
     expect(dips?.label).toBe('BW +25 × 12');
     expect(records.find((record) => record.name === 'Flat Bench')?.label).toBe('135 × 10');
+  });
+
+  it('picks the longest stretch hold and highest-rep bodyweight set when volume ties at zero', () => {
+    const stretches: ExerciseSet[] = [
+      { id: '1', weightMode: 'bodyweight', pounds: '', reps: '', holdSeconds: '20' },
+      { id: '2', weightMode: 'bodyweight', pounds: '', reps: '', holdSeconds: '45' },
+      { id: '3', weightMode: 'bodyweight', pounds: '', reps: '', holdSeconds: '30' },
+    ];
+    expect(bestSetIndex(stretches, 'bodyweight', null, true)).toBe(1);
+
+    const bwSets: ExerciseSet[] = [set('', '8'), set('', '15'), set('', '12')];
+    expect(bestSetIndex(bwSets, 'bodyweight', null, false)).toBe(1);
+    expect(estimatedOneRepMaxForSet(set('135', '8'), 'weighted', null)).toBe(171);
+    expect(estimatedOneRepMaxForSet(set('25', '8'), 'bodyweight', 175)).toBe(253);
   });
 });

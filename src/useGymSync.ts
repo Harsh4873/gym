@@ -406,7 +406,7 @@ export function useGymSync({
     const currentProgramFingerprint = fingerprint(programRef.current);
     const remoteProgramFingerprint = remoteProgram ? fingerprint(remoteProgram) : '';
     const previousRemoteProgramFingerprint = previousRemoteCore?.program
-      ? fingerprint(normalizeProgram(previousRemoteCore.program))
+      ? fingerprint(upgradeProgram(normalizeProgram(previousRemoteCore.program), previousRemoteCore.programSchemaVersion ?? 18))
       : '';
     const remoteProgramTime = coreTimestamp(state.core?.programUpdatedAt, state.core?.programUpdatedAtMs);
     const localProgramTime = Date.parse(metadata.programUpdatedAt);

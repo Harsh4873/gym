@@ -1,12 +1,25 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, parseDateKey, toDateKey } from '../dateUtils';
 import { resolvePersonalExerciseGuide } from '../exerciseLibrary';
 import type { FreeExerciseRecord } from '../exerciseLibrary';
-import { collectExerciseSessions, getSetReps, isSetFilled, workingSets } from '../insights';
-import { getSessionForDate, getWorkoutSectionKey, sessionDisplayLabel, WEEKLY_SCHEDULE_START, NEW_SCHEDULE_START } from '../program';
+import { beep, closeAudio, createAudio } from '../home/playerKit';
+import { collectExerciseSessions, estimateOneRepMax, getSetReps, isSetFilled, workingSets } from '../insights';
+import {
+  createDefaultExerciseTarget,
+  getSessionForDate,
+  getWorkoutSectionKey,
+  inferExerciseKind,
+  isBannedAbExercise,
+  NEW_SCHEDULE_START,
+  programDaySlug,
+  sectionFieldsForAddedExercise,
+  sessionDisplayLabel,
+  WEEKLY_SCHEDULE_START,
+} from '../program';
 import { normalizeLog } from '../storage';
 import type {
   Exercise,
+  ExerciseKind,
   ExerciseLoadType,
   ExerciseSet,
   LogsByDate,
@@ -16,6 +29,8 @@ import type {
 import { bodyWeightOn, formatLoggedSet, getLoadType, loadTypeKey, setLoadVolume } from './bodyweight';
 
 export const DIARY_REST_KEY = 'harsh-gym-diary-rest-v1';
+export const DIARY_REST_SOUND_KEY = 'harsh-gym-rest-sound-v1';
+const REST_DONE_BANNER_MS = 4000;
 
 export interface RestState {
   endsAt: number;
@@ -32,6 +47,12 @@ export interface DiaryItem {
   loadType: ExerciseLoadType;
   previous: ExerciseSet[];
   previousDate?: string;
+  /** Best working-set volume from days before the selected date (counting body weight). */
+  previousBestVolume: number;
+  /** True when one of today's working sets beats the previous best working set. */
+  isNewBest: boolean;
+  /** Highest Epley estimated 1RM (in lb) across today's 1–12 rep working sets, when applicable. */
+  estimated1rm: number | null;
   sectionKey: string;
   sectionLabel: string;
   restSeconds: number;
@@ -90,6 +111,68 @@ function readRest(): RestState | null {
   } catch {
     return null;
   }
+}
+
+function readRestSound(): boolean {
+  try {
+    return window.localStorage.getItem(DIARY_REST_SOUND_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function holdSecondsOf(set: ExerciseSet): number {
+  const value = Number((set.holdSeconds ?? '').trim() || set.reps.trim());
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+/** Pick the strongest set index for a summary row: longest hold for stretches, highest volume (then reps) for lifts. */
+export function bestSetIndex(
+  sets: ExerciseSet[],
+  loadType: ExerciseLoadType,
+  bodyWeight: number | null,
+  isStretch: boolean,
+): number {
+  if (sets.length === 0) return 0;
+  let bestIndex = 0;
+  if (isStretch) {
+    let bestHold = holdSecondsOf(sets[0]);
+    for (let index = 1; index < sets.length; index += 1) {
+      const hold = holdSecondsOf(sets[index]);
+      if (hold > bestHold) {
+        bestHold = hold;
+        bestIndex = index;
+      }
+    }
+    return bestIndex;
+  }
+
+  let bestVolume = setLoadVolume(sets[0], loadType, bodyWeight);
+  let bestReps = getSetReps(sets[0]);
+  for (let index = 1; index < sets.length; index += 1) {
+    const volume = setLoadVolume(sets[index], loadType, bodyWeight);
+    const reps = getSetReps(sets[index]);
+    if (volume > bestVolume || (volume === bestVolume && reps > bestReps)) {
+      bestVolume = volume;
+      bestReps = reps;
+      bestIndex = index;
+    }
+  }
+  return bestIndex;
+}
+
+export function estimatedOneRepMaxForSet(
+  set: ExerciseSet,
+  loadType: ExerciseLoadType,
+  bodyWeight: number | null,
+): number | null {
+  if ((set.holdSeconds ?? '').trim()) return null;
+  const reps = getSetReps(set);
+  if (reps <= 0) return null;
+  const typed = set.weightMode === 'pounds' ? Number(set.pounds) : 0;
+  const added = Number.isFinite(typed) && typed > 0 ? typed : 0;
+  const load = loadType === 'bodyweight' ? (bodyWeight ?? 0) + added : added;
+  return estimateOneRepMax(load, reps);
 }
 
 export function targetLabel(exercise: Exercise, isStretch: boolean, withNote = false): string {
@@ -165,7 +248,7 @@ export function buildHistory(
           const volumes = filled.map((set) => setLoadVolume(set, loadType, weight));
           volume += volumes.reduce((total, value) => total + value, 0);
           reps += filled.reduce((total, set) => total + getSetReps(set), 0);
-          const bestIndex = volumes.indexOf(Math.max(...volumes));
+          const bestIndex = bestSetIndex(filled, loadType, weight, isStretch);
           rows.push({ name, sets: filled.length, best: formatLoggedSet(filled[bestIndex] ?? filled[0], loadType, isStretch) });
         }
       }
@@ -189,7 +272,21 @@ export function useDiary(options: UseDiaryOptions) {
   } = options;
 
   const [rest, setRest] = useState<RestState | null>(readRest);
+  const [restDone, setRestDone] = useState(false);
+  const [restSound, setRestSound] = useState<boolean>(readRestSound);
   const [now, setNow] = useState(Date.now());
+  const audioRef = useRef<AudioContext | null>(null);
+  const restDoneTimerRef = useRef<number | null>(null);
+
+  const session = getSessionForDate(selectedDate);
+  const log: WorkoutLog = useMemo(() => normalizeLog(selectedDate, logs[selectedDate]), [logs, selectedDate]);
+  const sessionLive = Boolean(log.startedAt && !log.finishedAt && selectedDate === todayKey);
+
+  useEffect(() => () => {
+    closeAudio(audioRef.current);
+    audioRef.current = null;
+    if (restDoneTimerRef.current !== null) window.clearTimeout(restDoneTimerRef.current);
+  }, []);
 
   useEffect(() => {
     try {
@@ -201,19 +298,41 @@ export function useDiary(options: UseDiaryOptions) {
   }, [rest]);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+    try {
+      window.localStorage.setItem(DIARY_REST_SOUND_KEY, restSound ? 'on' : 'off');
+    } catch {
+      // Ignore storage errors in private browsing.
+    }
+  }, [restSound]);
+
+  useEffect(() => {
+    if (!rest && !sessionLive) return undefined;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), rest ? 250 : 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setNow(Date.now());
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [Boolean(rest), sessionLive]);
 
   useEffect(() => {
     if (rest && rest.endsAt <= now) {
       setRest(null);
+      setRestDone(true);
+      if (restDoneTimerRef.current !== null) window.clearTimeout(restDoneTimerRef.current);
+      restDoneTimerRef.current = window.setTimeout(() => setRestDone(false), REST_DONE_BANNER_MS);
+      if (restSound) {
+        beep(audioRef.current, 880, 180, 0.16);
+        beep(audioRef.current, 1175, 280, 0.16, 0.2);
+      }
       navigator.vibrate?.([80, 60, 80]);
     }
-  }, [now, rest]);
+  }, [now, rest, restSound]);
 
-  const session = getSessionForDate(selectedDate);
-  const log: WorkoutLog = useMemo(() => normalizeLog(selectedDate, logs[selectedDate]), [logs, selectedDate]);
   const exercises = useMemo(() => getExercises(selectedDate), [getExercises, selectedDate]);
   const bodyWeight = useMemo(() => bodyWeightOn(selectedDate, logs), [logs, selectedDate]);
 
@@ -226,23 +345,49 @@ export function useDiary(options: UseDiaryOptions) {
   }, [logs, selectedDate]);
 
   const items: DiaryItem[] = useMemo(() => {
+    const bw = bodyWeight?.pounds ?? null;
     return exercises.map((exercise) => {
       const isStretch = exercise.kind === 'stretch';
       const guide = resolvePersonalExerciseGuide(exercise.name, library, isStretch ? 'stretch' : 'strength');
+      const loadType = getLoadType(exercise, preferences, guide);
       const stored = log.details[exercise.id]?.sets ?? [];
       const targetSets = Math.max(1, exercise.target.sets ?? 1);
       const sets = [...stored];
       while (sets.length < targetSets) sets.push(blankSet(`pad-${exercise.id}-${sets.length}`));
-      const last = collectExerciseSessions(exercise.name, earlierLogs, getExercises)[0];
+      const pastSessions = collectExerciseSessions(exercise.name, earlierLogs, getExercises);
+      const last = pastSessions[0];
+      let previousBestVolume = 0;
+      if (!isStretch && pastSessions.length > 0) {
+        for (const past of pastSessions) {
+          const pastBw = bodyWeightOn(past.dateKey, earlierLogs)?.pounds ?? bw;
+          for (const pastSet of past.sets) {
+            previousBestVolume = Math.max(previousBestVolume, setLoadVolume(pastSet, loadType, pastBw));
+          }
+        }
+      }
+      const todayWorking = workingSets(sets, exercise.target.setStructure).filter(isSetFilled);
+      const todayBestVolume = !isStretch
+        ? Math.max(0, ...todayWorking.map((set) => setLoadVolume(set, loadType, bw)))
+        : 0;
+      const estimated1rm = !isStretch
+        ? todayWorking.reduce<number | null>((best, set) => {
+            const estimate = estimatedOneRepMaxForSet(set, loadType, bw);
+            if (estimate === null) return best;
+            return best === null || estimate > best ? estimate : best;
+          }, null)
+        : null;
       return {
         exercise,
         sets,
         done: log.completed.includes(exercise.id),
         skipped: log.skipped.includes(exercise.id),
         isStretch,
-        loadType: getLoadType(exercise, preferences, guide),
+        loadType,
         previous: last?.allSets ?? last?.sets ?? [],
         previousDate: last?.dateKey,
+        previousBestVolume,
+        isNewBest: !isStretch && pastSessions.length > 0 && todayBestVolume > 0 && todayBestVolume > previousBestVolume,
+        estimated1rm,
         sectionKey: getWorkoutSectionKey(exercise),
         sectionLabel: sectionLabelFor(exercise, session),
         restSeconds: isStretch ? 0 : exercise.target.restSeconds ?? preferences.defaultRestSeconds,
@@ -250,7 +395,7 @@ export function useDiary(options: UseDiaryOptions) {
         thumb: guide.images[0],
       };
     });
-  }, [exercises, log, earlierLogs, getExercises, session, preferences, library]);
+  }, [exercises, log, earlierLogs, getExercises, session, preferences, library, bodyWeight]);
 
   const sections: DiarySection[] = useMemo(() => {
     const result: DiarySection[] = [];
@@ -303,9 +448,79 @@ export function useDiary(options: UseDiaryOptions) {
     [writeLog],
   );
 
+  const unlockAudio = useCallback(() => {
+    if (!restSound) return;
+    if (!audioRef.current) audioRef.current = createAudio();
+    else if (audioRef.current.state === 'suspended') void audioRef.current.resume().catch(() => undefined);
+  }, [restSound]);
+
   const startRest = useCallback((seconds: number) => {
-    if (seconds > 0) setRest({ endsAt: Date.now() + seconds * 1000, total: seconds });
+    if (seconds > 0) {
+      unlockAudio();
+      const timestamp = Date.now();
+      setNow(timestamp);
+      setRestDone(false);
+      setRest({ endsAt: timestamp + seconds * 1000, total: seconds });
+    }
+  }, [unlockAudio]);
+
+  const toggleRestSound = useCallback(() => {
+    setRestSound((current) => {
+      const next = !current;
+      if (next && !audioRef.current) audioRef.current = createAudio();
+      return next;
+    });
   }, []);
+
+  /** Adds a one-day exercise directly to this day's snapshot without changing the weekly template. */
+  const addExercise = useCallback(
+    (rawName: string, kindOverride?: ExerciseKind) => {
+      const name = rawName.trim();
+      if (!name || isBannedAbExercise(name)) return false;
+      const kind = kindOverride ?? inferExerciseKind(name);
+      const id = `${programDaySlug(session)}-extra-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const entry: Exercise = {
+        id,
+        day: session,
+        name,
+        kind,
+        target: createDefaultExerciseTarget(name, kind),
+        ...sectionFieldsForAddedExercise(exercises, kind),
+        extra: true,
+      };
+      writeLog((current) => {
+        const snapshot = current.exerciseSnapshot ?? exercises;
+        return {
+          ...current,
+          exerciseSnapshot: [...snapshot, entry],
+        };
+      });
+      return true;
+    },
+    [exercises, session, writeLog],
+  );
+
+  /** Removes a one-day extra exercise added to this day's snapshot. */
+  const removeExercise = useCallback(
+    (exerciseId: string) => {
+      writeLog((current) => {
+        const snapshot = current.exerciseSnapshot ?? exercises;
+        const target = snapshot.find((exercise) => exercise.id === exerciseId);
+        if (!target?.extra) return current;
+        const details = { ...current.details };
+        delete details[exerciseId];
+        return {
+          ...current,
+          exerciseSnapshot: snapshot.filter((exercise) => exercise.id !== exerciseId),
+          completed: current.completed.filter((id) => id !== exerciseId),
+          skipped: current.skipped.filter((id) => id !== exerciseId),
+          supersets: current.supersets.filter((pair) => !pair.exerciseIds.includes(exerciseId)),
+          details,
+        };
+      });
+    },
+    [exercises, writeLog],
+  );
 
   /**
    * Logs one set. Weighted lifts store the pounds typed; body weight moves
@@ -410,17 +625,25 @@ export function useDiary(options: UseDiaryOptions) {
     [writeLog],
   );
 
-  /** Saves the morning weigh-in for the day on screen. A blank box removes it. */
+  /** Saves the morning weigh-in for the day on screen. Blank clears it; invalid input returns false and keeps the old value. */
   const setBodyWeight = useCallback(
-    (value: string) => {
-      const pounds = Number(value);
-      const clean = Number.isFinite(pounds) && pounds >= 50 && pounds <= 700 ? String(Math.round(pounds * 10) / 10) : '';
-      writeLog((current) => {
-        const next = { ...current };
-        if (clean) next.bodyWeight = clean;
-        else delete next.bodyWeight;
-        return next;
-      });
+    (value: string): boolean => {
+      const trimmed = value.trim();
+      if (!trimmed) {
+        writeLog((current) => {
+          const next = { ...current };
+          delete next.bodyWeight;
+          return next;
+        });
+        return true;
+      }
+      const pounds = Number(trimmed);
+      if (!Number.isFinite(pounds) || pounds < 50 || pounds > 700) {
+        return false;
+      }
+      const clean = String(Math.round(pounds * 10) / 10);
+      writeLog((current) => ({ ...current, bodyWeight: clean }));
+      return true;
     },
     [writeLog],
   );
@@ -474,14 +697,19 @@ export function useDiary(options: UseDiaryOptions) {
     history,
     bodyWeight,
     rest,
+    restDone,
+    restSound,
     restRemaining,
     elapsedSeconds,
     durationSeconds,
     logs,
+    getExercises,
     logSet,
     removeSet,
     setSkipped,
     setLoadType,
+    addExercise,
+    removeExercise,
     move,
     finish,
     reopen,
@@ -489,7 +717,12 @@ export function useDiary(options: UseDiaryOptions) {
     setNotes,
     setBodyWeight,
     startRest,
-    stopRest: () => setRest(null),
+    toggleRestSound,
+    dismissRestDone: () => setRestDone(false),
+    stopRest: () => {
+      setRest(null);
+      setRestDone(false);
+    },
     addRest: (seconds: number) =>
       setRest((current) => (current ? { endsAt: current.endsAt + seconds * 1000, total: Math.max(1, current.total + seconds) } : current)),
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPersonalRecords, collectExerciseSessions, heatmapWeeks, quickSetValues, sparklinePoints } from './insights';
+import { buildPersonalRecords, collectExerciseSessions, estimateOneRepMax, heatmapWeeks, quickSetValues, sparklinePoints } from './insights';
 import { trainingCreditForLog } from './App';
 import { createEmptyLog } from './storage';
 import type { Exercise, ExerciseSet, LogsByDate, WorkoutLog } from './types';
@@ -92,5 +92,16 @@ describe('quickSetValues', () => {
   it('copies holds for stretches', () => {
     const hold: ExerciseSet = { id: 'h', weightMode: 'bodyweight', pounds: '', reps: '', holdSeconds: '30' };
     expect(quickSetValues([empty], 0, [hold], undefined, true)).toEqual({ holdSeconds: '30', reps: '' });
+  });
+});
+
+describe('estimateOneRepMax', () => {
+  it('uses Epley for 1 to 12 reps and returns null above 12 or invalid input', () => {
+    expect(estimateOneRepMax(200, 1)).toBe(200);
+    expect(estimateOneRepMax(150, 10)).toBe(200);
+    expect(estimateOneRepMax(135, 8)).toBe(171);
+    expect(estimateOneRepMax(135, 13)).toBeNull();
+    expect(estimateOneRepMax(0, 5)).toBeNull();
+    expect(estimateOneRepMax(135, 0)).toBeNull();
   });
 });
