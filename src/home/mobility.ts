@@ -2,125 +2,152 @@ import { daysBetweenDateKeys } from '../program';
 import { libraryFrame as library, libraryPhoto } from './homePlan';
 import type { HomeMove, MoveVisual } from './homePlan';
 
-/** Seconds on each move. The routine runs straight through with no rest. */
-export const MOBILITY_WORK_SEC = 50;
+/** Default/reference seconds per move, transition breather between moves, and rounds. */
+export const MOBILITY_WORK_SEC = 40;
+export const MOBILITY_REST_SEC = 8;
 export const MOBILITY_ROUNDS = 1;
 export const MOBILITY_READY_SEC = 5;
 export const MOBILITY_STORAGE_KEY = 'harsh-gym-mobility-v1';
 const MAX_SAVED_DAYS = 400;
 
 export interface MobilityMove extends HomeMove {
+  /** Recommended duration in seconds for this move. */
+  seconds: number;
+  /** Rep or hold guidance shown in the list and guided player. */
+  target: string;
   /** A one-sided hold: the player calls the switch halfway through. */
   switchHalfway?: boolean;
 }
 
 const photos = (...frames: string[]): MoveVisual => ({ frames });
+const mobilityPhoto = (slug: string): MoveVisual => ({
+  frames: [`exercises/mobility/${slug}-0.jpg`, `exercises/mobility/${slug}-1.jpg`],
+});
 
 /**
- * The daily mobility and stretch routine: the standing mobility moves, then the
- * floor stretches, 50 seconds each, once through. Every picture is a real
- * person from the public-domain exercise library the rest of the app uses.
+ * Daily mobility and stretch routine: all 16 moves reordered to alternate upper
+ * body, spine, and hips before easing onto the mat, with short 8-second transitions
+ * and suggested rep/hold targets so the clock stays a loose guide.
  */
 export const MOBILITY_MOVES: MobilityMove[] = [
   {
-    id: 'mobility-twists',
-    name: 'Twists',
-    cue: 'Feet shoulder width, knees soft. Turn your whole torso side to side. Let your arms swing loose across your body.',
-    visual: libraryPhoto('Middle_Back_Stretch'),
-    photoNote: 'The photos show hands on hips. Let your arms swing loose instead.',
-    hold: true,
-  },
-  {
     id: 'mobility-arm-circles',
     name: 'Arm circles',
+    seconds: 35,
+    target: '8–10 slow circles each way',
     cue: 'Arms straight out to the sides. Make big circles up over your head and back down. Switch direction halfway.',
     visual: libraryPhoto('Arm_Circles', { zoom: 1.5, x: 0.5, y: 0.35 }),
     hold: true,
   },
   {
-    id: 'mobility-aura-farmers',
-    name: 'Aura farmers',
-    cue: 'Reach one arm straight up and the other straight out to the side. Switch arms each rep. Keep your chest tall.',
-    visual: libraryPhoto('Dynamic_Back_Stretch'),
-    photoNote: 'The photos raise both arms together. Send one up and one out to the side.',
-    hold: true,
-  },
-  {
-    id: 'mobility-back-crackers',
-    name: 'Back crackers',
-    cue: 'Keep your hips facing forward the whole time. Swing one arm across your chest while the other opens behind you. Switch sides each swing.',
-    visual: libraryPhoto('Torso_Rotation'),
-    photoNote: 'The photos use a ball. Do it without one.',
-    hold: true,
-  },
-  {
-    id: 'mobility-mcgregors',
-    name: "McGregor's",
-    cue: 'Swing both arms in so they cross in front of your chest. Fling them wide open behind you. Stay loose and roll through the shoulders.',
-    visual: libraryPhoto('Dynamic_Chest_Stretch'),
-    hold: true,
-  },
-  {
-    id: 'mobility-body-waves',
-    name: 'Body waves',
-    cue: 'Fold forward with soft knees. Roll up slowly, one part of your back at a time. Reach your arms overhead and lean back a little.',
-    visual: photos(library('Standing_Toe_Touches', 1), library('Standing_Toe_Touches', 0), library('Overhead_Stretch', 1)),
-    hold: true,
-  },
-  {
     id: 'mobility-side-bends',
     name: 'Side bends',
-    cue: 'Reach one arm overhead. Bend sideways and slide the other hand down your leg. Switch sides each rep.',
-    visual: libraryPhoto('Standing_Lateral_Stretch'),
+    seconds: 35,
+    target: '6–8 slow bends each side',
+    cue: 'Reach one arm straight overhead. Bend sideways and slide the other hand down your leg. Switch sides each rep.',
+    visual: mobilityPhoto('side-bends'),
     hold: true,
   },
   {
-    id: 'mobility-lunge-reaches',
-    name: 'Lunge reaches',
-    cue: "Step into a lunge with the back knee low. Reach the arm on the back leg's side up and over your head. Switch legs each rep.",
-    visual: libraryPhoto('Standing_Hip_Flexors'),
-    photoNote: 'The photos show the lunge. Add the reach up and over.',
+    id: 'mobility-twists',
+    name: 'Twists',
+    seconds: 35,
+    target: '8–10 loose twists each side',
+    cue: 'Feet shoulder width, knees soft. Turn your whole torso side to side. Let your arms swing loose across your body.',
+    visual: mobilityPhoto('twists'),
     hold: true,
   },
   {
     id: 'mobility-monk-squats',
     name: 'Monk squats',
+    seconds: 35,
+    target: '5–6 slow reps or hold low',
     cue: 'Sit into a deep squat with your heels flat. Hands together at your chest, elbows pushing your knees out. Rise a little and sink back down, slowly.',
     visual: libraryPhoto('Sit_Squats'),
-    photoNote: 'Go deeper than the photos, all the way down with heels flat.',
+    photoNote: 'Go deeper than the photos, all the way down with heels flat and elbows inside your knees.',
+    hold: true,
+  },
+  {
+    id: 'mobility-mcgregors',
+    name: "McGregor's",
+    seconds: 35,
+    target: '10–12 loose swings',
+    cue: 'Swing both arms in so they cross in front of your chest. Fling them wide open behind you. Stay loose and roll through the shoulders.',
+    visual: libraryPhoto('Dynamic_Chest_Stretch'),
+    hold: true,
+  },
+  {
+    id: 'mobility-lunge-reaches',
+    name: 'Lunge reaches',
+    seconds: 40,
+    target: '5–6 slow reps each side',
+    cue: "Step into a lunge with the back knee low. Reach the arm on the back leg's side up and over your head. Switch legs each rep.",
+    visual: mobilityPhoto('lunge-reaches'),
+    hold: true,
+  },
+  {
+    id: 'mobility-aura-farmers',
+    name: 'Aura farmers',
+    seconds: 35,
+    target: '8–10 reaches each side',
+    cue: 'Reach one arm straight up and the other straight out to the side. Switch arms each rep. Keep your chest tall.',
+    visual: mobilityPhoto('aura-farmers'),
+    hold: true,
+  },
+  {
+    id: 'mobility-body-waves',
+    name: 'Body waves',
+    seconds: 40,
+    target: '5–6 slow waves',
+    cue: 'Fold forward with soft knees. Roll up slowly, one part of your back at a time. Reach your arms overhead and lean back a little.',
+    visual: photos(library('Standing_Toe_Touches', 1), library('Standing_Toe_Touches', 0), 'exercises/mobility/body-waves-2.jpg'),
+    photoNote: 'All frames stay side-view: roll up smoothly from the fold to the overhead reach.',
     hold: true,
   },
   {
     id: 'mobility-cossack-squats',
     name: 'Cossack squats',
+    seconds: 40,
+    target: '5–6 slow reps each side',
     cue: 'Take a wide stance. Sit into one bent leg, with the other leg straight and toes up. Keep your arms forward for balance and shift to the other side.',
     visual: libraryPhoto('Barbell_Side_Split_Squat'),
-    photoNote: 'The photos use a barbell. Do it with no weight, arms forward.',
+    photoNote: 'The photos use a barbell. Do it with no weight, arms forward, straight-leg toes up.',
+    hold: true,
+  },
+  {
+    id: 'mobility-back-crackers',
+    name: 'Back crackers',
+    seconds: 35,
+    target: '8–10 swings each side',
+    cue: 'Keep your hips facing forward the whole time. Swing one arm across your chest while the other opens behind you. Switch sides each swing.',
+    visual: mobilityPhoto('back-crackers'),
     hold: true,
   },
   {
     id: 'stretch-hip-flexor',
     name: 'Hip flexor stretch',
+    seconds: 40,
+    target: 'Easy hold · 20s each side',
     cue: 'Kneel in a lunge with the back knee down. Squeeze the back glute and push your hips forward. Switch sides halfway.',
-    // Step down from a lunge into the kneel, then shift the hips forward.
-    visual: {
-      frames: [library('Standing_Hip_Flexors', 1), library('Kneeling_Hip_Flexor', 0), library('Kneeling_Hip_Flexor', 1)],
-      mirrored: [0],
-    },
-    photoNote: 'The photos show lowering into it. Stay down with the back knee on the floor.',
+    visual: libraryPhoto('Kneeling_Hip_Flexor'),
     hold: true,
     switchHalfway: true,
   },
   {
     id: 'stretch-cat-cow',
     name: 'Cat-cow',
+    seconds: 40,
+    target: '6–8 slow breaths',
     cue: 'Get on your hands and knees. Round your back up toward the ceiling. Then let it sink as you lift your chest, slowly, with your breath.',
     visual: libraryPhoto('Cat_Stretch'),
+    photoNote: 'Photos show neutral and rounded cat. On the inhale, let your belly sink lower and lift your chest.',
     hold: true,
   },
   {
     id: 'stretch-bird-dog',
     name: 'Bird dog',
+    seconds: 40,
+    target: '6–8 slow reps each side',
     cue: 'Get on your hands and knees. Reach one arm forward and the opposite leg back, hips level. Bring them in and switch sides.',
     visual: libraryPhoto('Rear_Leg_Raises'),
     photoNote: 'The photos show the leg. Reach the opposite arm forward too.',
@@ -129,15 +156,18 @@ export const MOBILITY_MOVES: MobilityMove[] = [
   {
     id: 'stretch-childs-pose',
     name: "Child's pose",
+    seconds: 40,
+    target: 'Easy hold · breathe slow',
     cue: 'Kneel and sit your hips back to your heels. Arms long on the floor, forehead down. Breathe slowly into your back.',
-    // Sit back from all fours into the pose.
-    visual: photos(library('Cat_Stretch', 0), library('Childs_Pose', 0), library('Childs_Pose', 1)),
-    photoNote: 'The photos show sitting back from all fours. Stay down once you get there.',
+    visual: libraryPhoto('Childs_Pose'),
+    photoNote: 'Stretch your arms long straight out in front on the mat rather than keeping them tucked in.',
     hold: true,
   },
   {
     id: 'stretch-glute-bridge',
     name: 'Glute bridge',
+    seconds: 40,
+    target: '10–12 slow reps',
     cue: 'Lie on your back with your feet flat. Drive your hips up and squeeze at the top. Lower slowly and repeat.',
     visual: libraryPhoto('Butt_Lift_Bridge'),
     hold: true,
@@ -145,6 +175,8 @@ export const MOBILITY_MOVES: MobilityMove[] = [
   {
     id: 'stretch-figure-four',
     name: 'Figure-4 glute stretch',
+    seconds: 45,
+    target: 'Easy hold · ~22s each side',
     cue: 'Lie on your back and cross one ankle over the other knee. Pull that leg toward your chest. Switch sides halfway.',
     visual: libraryPhoto('Ankle_On_The_Knee'),
     hold: true,
@@ -153,23 +185,40 @@ export const MOBILITY_MOVES: MobilityMove[] = [
 ];
 
 export interface MobilityStep {
-  kind: 'ready' | 'work';
+  kind: 'ready' | 'work' | 'rest';
   seconds: number;
   moveIndex: number;
   round: number;
 }
 
-/** A short get-ready, then every move back to back, for each round. */
-export function buildMobilitySteps(moves: HomeMove[] = MOBILITY_MOVES, rounds = MOBILITY_ROUNDS): MobilityStep[] {
+/** A short get-ready, then each move with a brief breather between moves to switch positions cleanly. */
+export function buildMobilitySteps(moves: MobilityMove[] = MOBILITY_MOVES, rounds = MOBILITY_ROUNDS): MobilityStep[] {
+  if (!moves.length || rounds <= 0) return [];
   const steps: MobilityStep[] = [{ kind: 'ready', seconds: MOBILITY_READY_SEC, moveIndex: 0, round: 1 }];
-  for (let round = 1; round <= rounds; round += 1) {
-    moves.forEach((_, moveIndex) => steps.push({ kind: 'work', seconds: MOBILITY_WORK_SEC, moveIndex, round }));
+  const total = rounds * moves.length;
+  for (let n = 0; n < total; n += 1) {
+    const round = Math.floor(n / moves.length) + 1;
+    const moveIndex = n % moves.length;
+    steps.push({ kind: 'work', seconds: moves[moveIndex].seconds, moveIndex, round });
+    if (n < total - 1 && MOBILITY_REST_SEC > 0) {
+      const next = n + 1;
+      steps.push({
+        kind: 'rest',
+        seconds: MOBILITY_REST_SEC,
+        moveIndex: next % moves.length,
+        round: Math.floor(next / moves.length) + 1,
+      });
+    }
   }
   return steps;
 }
 
-export function mobilityWorkSeconds(moves: HomeMove[] = MOBILITY_MOVES, rounds = MOBILITY_ROUNDS): number {
-  return moves.length * rounds * MOBILITY_WORK_SEC;
+export function mobilityWorkSeconds(moves: MobilityMove[] = MOBILITY_MOVES, rounds = MOBILITY_ROUNDS): number {
+  return moves.reduce((sum, move) => sum + move.seconds, 0) * rounds;
+}
+
+export function mobilityTotalSeconds(moves: MobilityMove[] = MOBILITY_MOVES, rounds = MOBILITY_ROUNDS): number {
+  return buildMobilitySteps(moves, rounds).reduce((sum, step) => sum + step.seconds, 0);
 }
 
 /* ------------------------------------------------------------- done days */

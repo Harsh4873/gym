@@ -5,12 +5,13 @@ import { MoveVisual } from './MoveVisual';
 import { formatMinutes } from './homePlan';
 import {
   MOBILITY_MOVES,
+  MOBILITY_REST_SEC,
   MOBILITY_ROUNDS,
-  MOBILITY_WORK_SEC,
   buildMobilitySteps,
   loadMobilityDays,
   markMobilityDone,
   mobilityStreak,
+  mobilityTotalSeconds,
   mobilityWeekDots,
   mobilityWorkSeconds,
 } from './mobility';
@@ -47,9 +48,10 @@ function MobilityPlayer({
 
   const step = steps[index];
   const move = moves[step.moveIndex];
-  const nextStep = step.kind === 'work' ? steps[index + 1] : undefined;
-  const nextMove = nextStep ? moves[nextStep.moveIndex] : undefined;
-  const upcomingMove = index + 1 < steps.length ? moves[steps[index + 1].moveIndex] : undefined;
+  const nextWorkStep = step.kind === 'work' ? steps.slice(index + 1).find((item) => item.kind === 'work') : undefined;
+  const nextMove = nextWorkStep ? moves[nextWorkStep.moveIndex] : undefined;
+  const upcomingStep = steps.slice(index + 1).find((item) => item.kind === 'work');
+  const upcomingMove = upcomingStep ? moves[upcomingStep.moveIndex] : undefined;
 
   // Fetch the next move's photos ahead of time, so its picture is there the moment it starts.
   useEffect(() => {
@@ -171,7 +173,7 @@ function MobilityPlayer({
         <div className="circuit-progress"><span style={{ width: '100%' }} /></div>
         <header className="circuit-top">
           <span />
-          <strong>Done in {formatMinutes(mobilityWorkSeconds(moves))}</strong>
+          <strong>Done in {formatMinutes(mobilityTotalSeconds(moves))}</strong>
           <button type="button" className="circuit-icon" aria-label="Close" onClick={onFinish}>
             <X aria-hidden="true" />
           </button>
@@ -185,7 +187,7 @@ function MobilityPlayer({
                 <MoveVisual visual={item.visual} name={item.name} playing={false} className="summary-thumb" />
                 <div className="summary-text">
                   <strong>{item.name}</strong>
-                  <span className="circuit-muted">{MOBILITY_ROUNDS > 1 ? `${MOBILITY_ROUNDS} × ` : ''}{MOBILITY_WORK_SEC}s</span>
+                  <span className="circuit-muted">{MOBILITY_ROUNDS > 1 ? `${MOBILITY_ROUNDS} × ` : ''}{item.seconds}s · {item.target}</span>
                 </div>
               </li>
             ))}
@@ -198,10 +200,10 @@ function MobilityPlayer({
     );
   }
 
-  const tone: PlayerPhase = step.kind === 'work' ? 'work' : 'ready';
+  const tone: PlayerPhase = step.kind === 'work' ? 'work' : step.kind === 'rest' ? 'rest' : 'ready';
   const banner = switchSides
     ? { title: 'Switch sides', detail: 'Other side now' }
-    : phaseText(tone, move, `${MOBILITY_WORK_SEC} seconds`);
+    : phaseText(tone, move, step.kind === 'work' ? `${step.seconds}s · ${move.target}` : undefined);
   const showNext = !paused && nextMove !== undefined && remainingMs <= NEXT_UP_MS;
 
   return (
@@ -223,6 +225,7 @@ function MobilityPlayer({
         <MoveVisual key={move.id} visual={move.visual} name={move.name} playing={!paused} className="circuit-visual" />
         <div className="circuit-text">
           <h2 className="circuit-move">{move.name}</h2>
+          <p className="circuit-muted rep-line">{move.target}</p>
           <CueSteps cue={move.cue} />
           {move.photoNote && <PhotoNote note={move.photoNote} />}
         </div>
@@ -230,8 +233,8 @@ function MobilityPlayer({
 
       <div className="circuit-bottom">
         <p className={`circuit-muted rep-line mobility-next ${showNext ? 'is-shown' : ''}`} aria-live="polite">
-          {showNext && nextMove && nextStep
-            ? `Next: ${nextMove.name}${nextStep.round !== step.round ? `, round ${nextStep.round}` : ''}`
+          {showNext && nextMove && nextWorkStep
+            ? `Next: ${nextMove.name}${nextWorkStep.round !== step.round ? `, round ${nextWorkStep.round}` : ''}`
             : '\u00a0'}
         </p>
         <div className="circuit-controls">
@@ -306,15 +309,18 @@ export function MobilityCard({ dateKey }: { dateKey: string }) {
     setPlaying(false);
   };
 
+  const minSec = Math.min(...MOBILITY_MOVES.map((item) => item.seconds));
+  const maxSec = Math.max(...MOBILITY_MOVES.map((item) => item.seconds));
+  const durationLabel = `${formatMinutes(mobilityTotalSeconds())}, ${MOBILITY_MOVES.length} moves, ${minSec}–${maxSec}s${MOBILITY_REST_SEC > 0 ? ` + ${MOBILITY_REST_SEC}s rest` : ''}${MOBILITY_ROUNDS > 1 ? `, ${MOBILITY_ROUNDS} times through` : ''}`;
+
   return (
     <section className={`mobility-card ${done ? 'is-done' : ''}`} aria-labelledby={titleId}>
       <header className="mobility-head">
         <div>
           <span className="home-kicker">Every day, before the workout</span>
           <h2 id={titleId}>Mobility and stretch</h2>
-          <p className="mobility-meta">
-            {formatMinutes(mobilityWorkSeconds())}, {MOBILITY_MOVES.length} moves, {MOBILITY_WORK_SEC}s each
-            {MOBILITY_ROUNDS > 1 ? `, ${MOBILITY_ROUNDS} times through` : ''}
+          <p className="mobility-meta" title={`${Math.round(mobilityWorkSeconds() / 60)} min moving plus short transitions`}>
+            {durationLabel}
           </p>
         </div>
         <div className="mobility-badges">
@@ -373,7 +379,7 @@ export function MobilityCard({ dateKey }: { dateKey: string }) {
             <li key={move.id} className="home-move">
               <MoveVisual visual={move.visual} name={move.name} className="home-move-visual" />
               <div className="home-move-text">
-                <span className="home-move-index">{index + 1} · {MOBILITY_WORK_SEC}s</span>
+                <span className="home-move-index">{index + 1} · {move.seconds}s · {move.target}</span>
                 <strong>{move.name}</strong>
                 <p>{move.cue}</p>
                 {move.photoNote && <p className="mobility-photo-note">{move.photoNote}</p>}

@@ -4,14 +4,15 @@ import { describe, expect, it } from 'vitest';
 import {
   MOBILITY_MOVES,
   MOBILITY_READY_SEC,
+  MOBILITY_REST_SEC,
   MOBILITY_ROUNDS,
   MOBILITY_STORAGE_KEY,
-  MOBILITY_WORK_SEC,
   buildMobilitySteps,
   isMobilityDone,
   loadMobilityDays,
   markMobilityDone,
   mobilityStreak,
+  mobilityTotalSeconds,
   mobilityWeekDots,
   mobilityWorkSeconds,
 } from './mobility';
@@ -29,23 +30,33 @@ function memoryStorage(initial: Record<string, string> = {}): Storage {
 }
 
 describe('mobility and stretch routine', () => {
-  it('runs the ten mobility moves, then the six stretches, 50 seconds each, once through', () => {
+  it('keeps all 16 moves, alternating upper, spine, and hips before easing onto the mat', () => {
     expect(MOBILITY_MOVES.map((move) => move.name)).toEqual([
-      'Twists', 'Arm circles', 'Aura farmers', 'Back crackers', "McGregor's",
-      'Body waves', 'Side bends', 'Lunge reaches', 'Monk squats', 'Cossack squats',
+      'Arm circles', 'Side bends', 'Twists', 'Monk squats', "McGregor's",
+      'Lunge reaches', 'Aura farmers', 'Body waves', 'Cossack squats', 'Back crackers',
       'Hip flexor stretch', 'Cat-cow', 'Bird dog', "Child's pose", 'Glute bridge', 'Figure-4 glute stretch',
     ]);
-    expect(MOBILITY_WORK_SEC).toBe(50);
     expect(MOBILITY_ROUNDS).toBe(1);
-    expect(mobilityWorkSeconds()).toBe(16 * 50);
+    expect(MOBILITY_REST_SEC).toBe(8);
+    expect(mobilityWorkSeconds()).toBe(MOBILITY_MOVES.reduce((sum, move) => sum + move.seconds, 0));
+    expect(mobilityTotalSeconds()).toBe(MOBILITY_READY_SEC + mobilityWorkSeconds() + (MOBILITY_MOVES.length - 1) * MOBILITY_REST_SEC);
     expect(new Set(MOBILITY_MOVES.map((move) => move.id)).size).toBe(MOBILITY_MOVES.length);
+    MOBILITY_MOVES.forEach((move) => {
+      expect(move.seconds, move.name).toBeGreaterThanOrEqual(35);
+      expect(move.seconds, move.name).toBeLessThanOrEqual(45);
+      expect(move.target.length, move.name).toBeGreaterThan(5);
+    });
   });
 
-  it('runs a short get-ready and then every move back to back', () => {
+  it('runs a short get-ready and adds rest breathers between moves', () => {
     const steps = buildMobilitySteps();
     expect(steps[0]).toEqual({ kind: 'ready', seconds: MOBILITY_READY_SEC, moveIndex: 0, round: 1 });
-    expect(steps.slice(1)).toEqual(MOBILITY_MOVES.map((_, moveIndex) => ({ kind: 'work', seconds: 50, moveIndex, round: 1 })));
-    expect(buildMobilitySteps(MOBILITY_MOVES, 2)).toHaveLength(1 + 2 * MOBILITY_MOVES.length);
+    expect(steps.filter((step) => step.kind === 'work')).toEqual(
+      MOBILITY_MOVES.map((move, moveIndex) => ({ kind: 'work', seconds: move.seconds, moveIndex, round: 1 })),
+    );
+    expect(steps.filter((step) => step.kind === 'rest')).toHaveLength(MOBILITY_MOVES.length - 1);
+    expect(buildMobilitySteps(MOBILITY_MOVES, 2).filter((step) => step.kind === 'work')).toHaveLength(2 * MOBILITY_MOVES.length);
+    expect(buildMobilitySteps([], 1)).toEqual([]);
   });
 
   it('calls the switch only on one-sided holds', () => {
@@ -53,13 +64,13 @@ describe('mobility and stretch routine', () => {
       .toEqual(['Hip flexor stretch', 'Figure-4 glute stretch']);
   });
 
-  it('shows real people from the exercise library for every move, and every photo is in the app', () => {
+  it('uses existing library or mobility demonstration photos for every move', () => {
     MOBILITY_MOVES.forEach((move) => {
       expect(move.visual.frames.length, move.name).toBeGreaterThanOrEqual(2);
       expect(new Set(move.visual.frames).size, move.name).toBe(move.visual.frames.length);
       expect(move.cue.length, move.name).toBeGreaterThan(20);
       move.visual.frames.forEach((frame) => {
-        expect(frame, frame).toMatch(/^exercises\/library\/[\w-]+\/[01]\.jpg$/);
+        expect(frame, frame).toMatch(/^exercises\/(library\/[\w-]+\/[01]|mobility\/[\w-]+)\.jpg$/);
         expect(existsSync(resolve(__dirname, '../../public', frame)), frame).toBe(true);
       });
     });
